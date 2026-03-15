@@ -1,0 +1,79 @@
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+import json
+import logging
+from typing import Any, TextIO
+
+
+@dataclass(frozen=True)
+class StructuredLogEvent:
+    timestamp: datetime
+    module_name: str
+    thesis_version_id: str | None
+    source_tag: str
+    event_type: str
+    payload: dict[str, Any]
+    error_code: str | None = None
+    degraded_mode: str | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        record = asdict(self)
+        record["timestamp"] = self.timestamp.isoformat()
+        return record
+
+    def to_json(self) -> str:
+        return json.dumps(self.as_dict(), sort_keys=True)
+
+
+def build_log_event(
+    module_name: str,
+    source_tag: str,
+    event_type: str,
+    payload: dict[str, Any],
+    *,
+    thesis_version_id: str | None = None,
+    error_code: str | None = None,
+    degraded_mode: str | None = None,
+    timestamp: datetime | None = None,
+) -> StructuredLogEvent:
+    return StructuredLogEvent(
+        timestamp=timestamp or datetime.now(timezone.utc),
+        module_name=module_name,
+        thesis_version_id=thesis_version_id,
+        source_tag=source_tag,
+        event_type=event_type,
+        payload=payload,
+        error_code=error_code,
+        degraded_mode=degraded_mode,
+    )
+
+
+def configure_structured_logger(
+    name: str = "short_eur_system",
+    *,
+    level: int = logging.INFO,
+    stream: TextIO | None = None,
+    reset_handlers: bool = True,
+) -> logging.Logger:
+    logger = logging.getLogger(name)
+    logger.setLevel(level)
+    logger.propagate = False
+
+    if reset_handlers:
+        logger.handlers.clear()
+
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    logger.addHandler(handler)
+    return logger
+
+
+def emit_structured_log(
+    logger: logging.Logger,
+    event: StructuredLogEvent,
+    *,
+    level: int = logging.INFO,
+) -> None:
+    logger.log(level, event.to_json())

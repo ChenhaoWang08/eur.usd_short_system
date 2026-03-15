@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "short-eur-system"
+version = "0.1.0"
+description = "Event-driven Short EUR PFTM workflow with audit trail, rollback snapshots, and manual approvals."
+readme = "README.md"
+requires-python = ">=3.12"
+
+[tool.setuptools.packages.find]
+include = ["short_eur_system*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests/unit", "tests/integration", "tests/replay"]
