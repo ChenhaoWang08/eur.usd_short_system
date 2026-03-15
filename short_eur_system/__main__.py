@@ -104,9 +104,8 @@ def _parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--previous-state",
-        default=ThesisState.NEUTRAL.value,
         choices=[state.value for state in ThesisState],
-        help="Previous thesis state for state-machine continuity.",
+        help="Optional previous thesis state for state-machine continuity.",
     )
     parser.add_argument(
         "--gate-action",
@@ -239,7 +238,7 @@ def main() -> None:
     result = engine.run(
         research_snapshot=research_snapshot,
         execution_snapshot=execution_snapshot,
-        previous_state=ThesisState(args.previous_state),
+        previous_state=ThesisState(args.previous_state) if args.previous_state else None,
         gate_approval=gate_approval,
         ticket_approval=ticket_approval,
     )

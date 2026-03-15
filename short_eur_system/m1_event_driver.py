@@ -22,75 +22,100 @@ class EventDriverPackEngine:
 
     def run(self, context: CanonicalMarketContext) -> EventDriverPack:
         research = context.research_snapshot
-        front_end_spread_impulse = (
-            (research.ecb_ois_3m_change_bp - research.fed_ois_3m_change_bp)
-            + (research.ecb_ois_1y_change_bp - research.fed_ois_1y_change_bp)
-        ) / 2
-        front_end_alignment = (
-            front_end_spread_impulse <= self.config.front_end_bearish_threshold_bp
-        )
 
-        curve_confirmation = (
-            research.eu_us_2y_spread_bp <= self.config.curve_confirmation_2y_threshold_bp
-            and research.eu_us_10y_spread_bp
-            <= self.config.curve_confirmation_10y_threshold_bp
-        )
-        event_window_active = abs(research.hours_to_event) <= self.config.event_window_hours
+        eur_ois_slope = research.ecb_ois_1y_change_bp - research.ecb_ois_3m_change_bp
+        usd_ois_slope = research.fed_ois_1y_change_bp - research.fed_ois_3m_change_bp
+        ois_slope_diff = eur_ois_slope - usd_ois_slope
+        eu_us_2y_spread = research.eu_us_2y_spread_bp
+        eu_us_10y_spread = research.eu_us_10y_spread_bp
+        eu_curve_slope = research.eu_curve_slope_bp
+        us_curve_slope = research.us_curve_slope_bp
 
-        front_end_score = _negative_score(
-            front_end_spread_impulse,
+        front_end_policy_driver = _negative_score(
+            research.front_end_policy_impulse_bp,
             self.config.front_end_bearish_threshold_bp,
             self.config.front_end_conviction_threshold_bp,
         )
-        curve_score = (
-            0.6
-            if curve_confirmation
-            else 0.3
-            if research.eu_us_2y_spread_bp <= self.config.curve_confirmation_2y_threshold_bp
-            or research.eu_us_10y_spread_bp
-            <= self.config.curve_confirmation_10y_threshold_bp
-            else 0.0
-        )
-        volatility_support = (
-            5.0 <= research.eurusd_realized_vol_pct <= 14.0
+        curve_confirmation_flag = (
+            eu_us_10y_spread <= self.config.curve_confirmation_10y_threshold_bp
             and (
-                research.eurusd_implied_vol_pct is None
-                or research.eurusd_implied_vol_pct >= research.eurusd_realized_vol_pct * 0.85
+                eu_us_2y_spread <= self.config.curve_confirmation_2y_threshold_bp
+                or eu_curve_slope <= us_curve_slope
             )
         )
-        volatility_score = 1.0 if volatility_support else 0.35
-        event_bias_score = _clamp(-research.event_bias)
-        euro_bearish_score = _clamp(
-            (0.35 * front_end_score)
-            + (0.25 * curve_score)
-            + (0.25 * event_bias_score)
-            + (0.15 * volatility_score)
+        curve_confirmation_driver = (
+            1.0
+            if curve_confirmation_flag
+            else 0.55
+            if eu_us_10y_spread <= self.config.curve_confirmation_10y_threshold_bp
+            else 0.0
         )
+        long_end_relative_growth_driver = _negative_score(
+            eu_us_10y_spread,
+            self.config.curve_confirmation_10y_threshold_bp,
+            self.config.long_end_growth_threshold_bp,
+        )
+        iv_complacency_flag = False
+        if research.eurusd_implied_vol_pct is not None:
+            iv_ceiling = max(
+                self.config.iv_complacency_threshold_pct,
+                research.eurusd_realized_vol_pct * self.config.iv_support_multiple,
+            )
+            iv_complacency_flag = research.eurusd_implied_vol_pct <= iv_ceiling
+        volatility_complacency_driver = (
+            1.0
+            if iv_complacency_flag
+            else 0.5
+            if research.eurusd_implied_vol_pct is None
+            else 0.0
+        )
+        driver_strength_score = _clamp(
+            (0.40 * front_end_policy_driver)
+            + (0.25 * curve_confirmation_driver)
+            + (0.25 * long_end_relative_growth_driver)
+            + (0.10 * volatility_complacency_driver)
+        )
+        event_window_active = abs(research.hours_to_event) <= self.config.event_window_hours
 
-        reasons: list[str] = [
-            f"Front-end OIS differential impulse = {front_end_spread_impulse:.1f}bp.",
-            f"EU-US 2Y spread = {research.eu_us_2y_spread_bp:.1f}bp; 10Y spread = {research.eu_us_10y_spread_bp:.1f}bp.",
-            f"Event window active = {event_window_active}.",
+        summary_parts = [
+            f"OIS slope diff={ois_slope_diff:.1f}bp",
+            f"10Y spread={eu_us_10y_spread:.1f}bp",
+            f"curve_confirmation={curve_confirmation_flag}",
+            f"iv_complacency={iv_complacency_flag}",
+            f"driver_strength={driver_strength_score:.2f}",
         ]
-        if front_end_alignment:
-            reasons.append("Front-end repricing is EUR-bearish.")
-        if curve_confirmation:
-            reasons.append("2Y and 10Y spreads confirm the short EUR thesis.")
-        if volatility_support:
-            reasons.append("Volatility regime supports a thematic move rather than a noisy squeeze.")
         if context.research_stale:
-            reasons.append("Research snapshot is stale; conviction should be treated with caution.")
+            summary_parts.append("research_stale=true")
+
+        reasons = [
+            f"Front-end policy impulse={research.front_end_policy_impulse_bp:.1f}bp.",
+            f"EU/US 2Y spread={eu_us_2y_spread:.1f}bp; 10Y spread={eu_us_10y_spread:.1f}bp.",
+            f"EU curve slope={eu_curve_slope:.1f}bp; US curve slope={us_curve_slope:.1f}bp.",
+        ]
+        if curve_confirmation_flag:
+            reasons.append("Front-end repricing and curve structure confirm the short EUR thesis.")
+        if iv_complacency_flag:
+            reasons.append("Implied volatility is not pricing a stressed event window.")
+        if context.research_stale:
+            reasons.append("Research snapshot is stale; treat driver strength as degraded.")
 
         return EventDriverPack(
+            eur_ois_slope=eur_ois_slope,
+            usd_ois_slope=usd_ois_slope,
+            ois_slope_diff=ois_slope_diff,
+            eu_us_2y_spread=eu_us_2y_spread,
+            eu_us_10y_spread=eu_us_10y_spread,
+            eu_curve_slope=eu_curve_slope,
+            us_curve_slope=us_curve_slope,
+            curve_confirmation_flag=curve_confirmation_flag,
+            iv_complacency_flag=iv_complacency_flag,
+            front_end_policy_driver=front_end_policy_driver,
+            curve_confirmation_driver=curve_confirmation_driver,
+            long_end_relative_growth_driver=long_end_relative_growth_driver,
+            volatility_complacency_driver=volatility_complacency_driver,
+            driver_snapshot_summary="; ".join(summary_parts) + ".",
+            driver_strength_score=driver_strength_score,
             event_name=research.event_name,
             event_window_active=event_window_active,
-            front_end_spread_impulse_bp=front_end_spread_impulse,
-            front_end_alignment=front_end_alignment,
-            curve_confirmation=curve_confirmation,
-            front_end_score=front_end_score,
-            curve_score=curve_score,
-            volatility_score=volatility_score,
-            event_bias_score=event_bias_score,
-            euro_bearish_score=euro_bearish_score,
             reasons=tuple(reasons),
         )

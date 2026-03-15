@@ -31,7 +31,7 @@ def _run_fixture(
     return engine.run(
         research_snapshot=research_snapshot,
         execution_snapshot=execution_snapshot,
-        previous_state=ThesisState.MONITORING,
+        previous_state=ThesisState.REPRICING_START,
         gate_approval=gate_approval,
         ticket_approval=ticket_approval,
     )
@@ -49,6 +49,8 @@ def test_acceptance_positive_replay_runs_m0_to_m6() -> None:
     assert result.market_context.execution_object == "EUR futures front contract"
     assert result.execution_risk_ticket is not None
     assert result.execution_risk_ticket.execution_signal == "manual_only"
+    assert result.watchlist_item.watchlist_status.value == "high_priority"
+    assert result.gatekeeping_decision.overall_gate.value in {"amber", "green"}
     assert "M0 Data Adapter Layer" in result.stage_snapshots
     assert "M6 Execution Risk Ticket" in result.stage_snapshots
 
@@ -58,7 +60,7 @@ def test_acceptance_degraded_replay_keeps_basis_flag_and_blocks_green() -> None:
 
     assert result.status == WorkflowStatus.WAITING_GATE_APPROVAL
     assert result.market_context.basis_deviation_flag is True
-    assert result.gatekeeping_decision.color.value != "green"
+    assert result.gatekeeping_decision.overall_gate.value != "green"
     assert result.execution_risk_ticket is None
 
 
@@ -68,12 +70,10 @@ def test_acceptance_negative_replay_red_gate_blocks_ticket_even_if_approved() ->
         gate_action=GateApprovalAction.APPROVE,
     )
 
-    assert result.gatekeeping_decision.color.value == "red"
+    assert result.gatekeeping_decision.overall_gate.value == "red"
     assert result.status == WorkflowStatus.REJECTED
-    assert result.execution_risk_ticket is not None
-    assert result.execution_risk_ticket.status.value == "rejected"
-    assert "M6 Execution Risk Ticket" in result.stage_snapshots
-    assert "Ticket Status" in result.stage_snapshots
+    assert result.execution_risk_ticket is None
+    assert "M6 Execution Risk Ticket" not in result.stage_snapshots
 
 
 def test_acceptance_blocking_replay_gate_reject_stops_chain() -> None:

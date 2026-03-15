@@ -8,17 +8,61 @@ from typing import Any
 
 
 class ThesisState(str, Enum):
-    NEUTRAL = "neutral"
-    MONITORING = "monitoring"
-    ACTIVE_SHORT = "active_short"
-    CONVICTION_SHORT = "conviction_short"
-    INVALIDATED = "invalidated"
+    EVENT_SHOCK = "EVENT_SHOCK"
+    POLICY_OVERSHOOT = "POLICY_OVERSHOOT"
+    REPRICING_START = "REPRICING_START"
+    MISPRICING_WINDOW = "MISPRICING_WINDOW"
+    REPRICING_CONFIRMATION = "REPRICING_CONFIRMATION"
+    THESIS_EXHAUSTED = "THESIS_EXHAUSTED"
+    THESIS_INVALIDATED = "THESIS_INVALIDATED"
+
+
+class ThesisStatus(str, Enum):
+    CONFIRM = "confirm"
+    WEAKEN = "weaken"
+    INVALIDATE = "invalidate"
 
 
 class WatchlistStatus(str, Enum):
-    PASSIVE = "passive"
-    ACTIVE = "active"
-    ARMED = "armed"
+    OFF = "off"
+    ON = "on"
+    HIGH_PRIORITY = "high_priority"
+
+
+class AlignmentState(str, Enum):
+    ALIGNED = "aligned"
+    MIXED = "mixed"
+    NOT_ALIGNED = "not_aligned"
+
+
+class DivergenceState(str, Enum):
+    SMALL = "small"
+    MEDIUM = "medium"
+    LARGE = "large"
+
+
+class IVState(str, Enum):
+    SUPPORT = "support"
+    NEUTRAL = "neutral"
+    NO_SUPPORT = "no_support"
+
+
+class SignalSupport(str, Enum):
+    SUPPORT = "support"
+    NEUTRAL = "neutral"
+    CONFLICT = "conflict"
+
+
+class EventProximityState(str, Enum):
+    FAR = "far"
+    NEAR = "near"
+    TOO_CLOSE = "too_close"
+
+
+class ExpiryProximityState(str, Enum):
+    SAFE = "safe"
+    NEAR = "near"
+    TOO_CLOSE = "too_close"
 
 
 class GateColor(str, Enum):
@@ -28,10 +72,9 @@ class GateColor(str, Enum):
 
 
 class SuggestedTier(str, Enum):
-    NO_TRADE = "no_trade"
-    TIER_3 = "tier_3"
-    TIER_2 = "tier_2"
-    TIER_1 = "tier_1"
+    NONE = "none"
+    STARTER = "starter"
+    HALF = "half"
 
 
 class GateApprovalAction(str, Enum):
@@ -87,6 +130,21 @@ class LSEGResearchSnapshot:
     def eu_us_10y_spread_bp(self) -> float:
         return self.eu_10y_yield_bp - self.us_10y_yield_bp
 
+    @property
+    def eu_curve_slope_bp(self) -> float:
+        return self.eu_10y_yield_bp - self.eu_2y_yield_bp
+
+    @property
+    def us_curve_slope_bp(self) -> float:
+        return self.us_10y_yield_bp - self.us_2y_yield_bp
+
+    @property
+    def front_end_policy_impulse_bp(self) -> float:
+        return (
+            (self.ecb_ois_3m_change_bp - self.fed_ois_3m_change_bp)
+            + (self.ecb_ois_1y_change_bp - self.fed_ois_1y_change_bp)
+        ) / 2.0
+
 
 @dataclass(frozen=True)
 class IBKRExecutionSnapshot:
@@ -131,62 +189,189 @@ class CanonicalMarketContext:
 
 @dataclass(frozen=True)
 class EventDriverPack:
-    event_name: str
-    event_window_active: bool
-    front_end_spread_impulse_bp: float
-    front_end_alignment: bool
-    curve_confirmation: bool
-    front_end_score: float
-    curve_score: float
-    volatility_score: float
-    event_bias_score: float
-    euro_bearish_score: float
+    eur_ois_slope: float | None
+    usd_ois_slope: float | None
+    ois_slope_diff: float | None
+    eu_us_2y_spread: float | None
+    eu_us_10y_spread: float | None
+    eu_curve_slope: float | None
+    us_curve_slope: float | None
+    curve_confirmation_flag: bool
+    iv_complacency_flag: bool
+    front_end_policy_driver: float | None
+    curve_confirmation_driver: float | None
+    long_end_relative_growth_driver: float | None
+    volatility_complacency_driver: float | None
+    driver_snapshot_summary: str
+    driver_strength_score: float | None
+    event_name: str | None = None
+    event_window_active: bool = False
     reasons: tuple[str, ...] = ()
+
+    @property
+    def front_end_alignment(self) -> bool:
+        return (self.front_end_policy_driver or 0.0) >= 0.60
+
+    @property
+    def curve_confirmation(self) -> bool:
+        return self.curve_confirmation_flag
+
+    @property
+    def front_end_spread_impulse_bp(self) -> float:
+        return self.ois_slope_diff or 0.0
+
+    @property
+    def curve_score(self) -> float:
+        return self.curve_confirmation_driver or 0.0
+
+    @property
+    def volatility_score(self) -> float:
+        return self.volatility_complacency_driver or 0.0
+
+    @property
+    def euro_bearish_score(self) -> float:
+        return self.driver_strength_score or 0.0
 
 
 @dataclass(frozen=True)
 class ThesisSnapshot:
-    state: ThesisState
-    previous_state: ThesisState
-    conviction_score: float
-    invalidation_flag: bool
-    rationale: tuple[str, ...] = ()
+    thesis_state: ThesisState
+    thesis_status: ThesisStatus
+    dominant_driver: str | None
+    dominant_driver_confidence: float | None
+    next_catalyst: str | None
+    thesis_version_id: str
+    thesis_expiry_hint: datetime
+    state_transition_reason: str
+    state_transition_log: tuple[dict[str, Any], ...] = ()
+    override_applied: bool = False
+    previous_state: ThesisState | None = None
+
+    @property
+    def state(self) -> ThesisState:
+        return self.thesis_state
+
+    @property
+    def conviction_score(self) -> float:
+        return self.dominant_driver_confidence or 0.0
+
+    @property
+    def invalidation_flag(self) -> bool:
+        return self.thesis_status == ThesisStatus.INVALIDATE
+
+    @property
+    def rationale(self) -> tuple[str, ...]:
+        return (self.state_transition_reason,)
 
 
 @dataclass(frozen=True)
 class WatchlistItem:
-    status: WatchlistStatus
+    fair_value_proxy: float
+    price_vs_signal_gap: float
     mispricing_score: float
-    spot_fair_value_gap: float
-    spot_fair_value_gap_bps: float
-    watch_zone_low: float
-    watch_zone_high: float
+    mispricing_entry_threshold: float
+    mispricing_exit_threshold: float
+    watchlist_time_decay: str
+    watchlist_status: WatchlistStatus
+    entry_reference_zone_research: dict[str, float] | None
+    watchlist_note_auto: str
+    alignment_state: AlignmentState
+    divergence_state: DivergenceState
+    iv_state: IVState
     reasons: tuple[str, ...] = ()
+
+    @property
+    def status(self) -> WatchlistStatus:
+        return self.watchlist_status
+
+    @property
+    def spot_fair_value_gap(self) -> float:
+        return self.price_vs_signal_gap
+
+    @property
+    def spot_fair_value_gap_bps(self) -> float:
+        return (self.price_vs_signal_gap / self.fair_value_proxy) * 10000 if self.fair_value_proxy else 0.0
+
+    @property
+    def watch_zone_low(self) -> float | None:
+        if self.entry_reference_zone_research is None:
+            return None
+        return self.entry_reference_zone_research["low"]
+
+    @property
+    def watch_zone_high(self) -> float | None:
+        if self.entry_reference_zone_research is None:
+            return None
+        return self.entry_reference_zone_research["high"]
 
 
 @dataclass(frozen=True)
 class ResearchRiskTemplate:
-    entry_reference_spot: float
-    stop_reference_spot: float
-    target_reference_spot: float
-    risk_reward_ratio: float
-    holding_horizon_days: int
-    max_loss_bps: float
-    invalidation_triggers: tuple[str, ...] = ()
+    research_entry_zone: dict[str, float] | None
+    research_invalidation_price: float | None
+    research_invalidation: str | None
+    thesis_invalidation: str | None
+    event_invalidation: str | None
+    research_soft_target: float | None
+    ticket_validity_window: dict[str, datetime] | None
+    research_rr_estimate: float | None
+    event_risk_note: str
+    draft_confidence: str
+    is_valid: bool
     notes: tuple[str, ...] = ()
+
+    @property
+    def entry_reference_spot(self) -> float | None:
+        if self.research_entry_zone is None:
+            return None
+        return (self.research_entry_zone["low"] + self.research_entry_zone["high"]) / 2.0
+
+    @property
+    def stop_reference_spot(self) -> float | None:
+        return self.research_invalidation_price
+
+    @property
+    def target_reference_spot(self) -> float | None:
+        return self.research_soft_target
+
+    @property
+    def risk_reward_ratio(self) -> float | None:
+        return self.research_rr_estimate
+
+    @property
+    def invalidation_triggers(self) -> tuple[str, ...]:
+        return tuple(
+            trigger
+            for trigger in (
+                self.research_invalidation,
+                self.thesis_invalidation,
+                self.event_invalidation,
+            )
+            if trigger is not None
+        )
 
 
 @dataclass(frozen=True)
 class GatekeepingDecision:
-    color: GateColor
+    ta_signal: SignalSupport
+    price_action_signal: SignalSupport
+    live_vs_research_deviation: float | None
+    gate_downgrade_rule_result: str
+    event_proximity_rule_result: EventProximityState
+    overall_gate: GateColor
     suggested_tier: SuggestedTier
-    gate_score: float
-    timing_ready: bool
-    technical_alignment: bool
-    price_action_alignment: bool
-    basis_deviation_flag: bool
+    gate_conflict_flag: bool
+    final_gate_note_auto: str
+    trend_support_state: SignalSupport
+    deviation_state: DivergenceState
+    event_proximity_state: EventProximityState
+    expiry_proximity_state: ExpiryProximityState
     reasons: tuple[str, ...] = ()
     manual_gate_required: bool = True
+
+    @property
+    def color(self) -> GateColor:
+        return self.overall_gate
 
 
 @dataclass(frozen=True)
@@ -204,25 +389,35 @@ class TicketApproval:
 
 @dataclass(frozen=True)
 class ExecutionRiskTicket:
-    contract: str
-    expiry: date
-    direction: str
-    entry_price: float
-    entry_band_low: float
-    entry_band_high: float
-    stop_price: float
-    target_price: float
-    risk_per_contract_usd: float
-    reward_per_contract_usd: float
-    risk_reward_ratio: float
-    suggested_contracts: int
-    contract_multiplier: int
-    tier: SuggestedTier
+    execution_symbol: str
+    entry_zone_final: dict[str, float]
+    hard_stop_final: float
+    soft_target_final: float
+    position_tier: SuggestedTier
+    starter_size_hint: str | None
+    price_invalidation: str
+    thesis_invalidation: str
+    event_invalidation: str
+    time_stop: str
+    event_hold_rule: str
+    pre_event_reduce_rule: str
+    post_event_add_rule: str
+    trade_ticket_final: str
     gate_color: GateColor
     status: TicketStatus
-    basis_used: float
     execution_signal: str = "manual_only"
+    deviation_state: DivergenceState | None = None
+    trend_support_state: SignalSupport | None = None
+    event_proximity_state: EventProximityState | None = None
     notes: tuple[str, ...] = ()
+
+    @property
+    def contract(self) -> str:
+        return self.execution_symbol
+
+    @property
+    def tier(self) -> SuggestedTier:
+        return self.position_tier
 
 
 @dataclass(frozen=True)

@@ -12,6 +12,7 @@ from short_eur_system import (
     TicketApproval,
     TicketApprovalAction,
     TicketStatus,
+    WatchlistStatus,
     WorkflowConfig,
     WorkflowStatus,
 )
@@ -55,12 +56,12 @@ def _sample_ibkr() -> IBKRExecutionSnapshot:
     )
 
 
-def test_green_path_produces_approved_ticket() -> None:
+def test_positive_path_produces_approved_ticket() -> None:
     engine = ShortEurWorkflowEngine(WorkflowConfig())
     result = engine.run(
         research_snapshot=_sample_lseg(),
         execution_snapshot=_sample_ibkr(),
-        previous_state=ThesisState.MONITORING,
+        previous_state=ThesisState.REPRICING_START,
         gate_approval=GateApproval(action=GateApprovalAction.APPROVE),
         ticket_approval=TicketApproval(action=TicketApprovalAction.APPROVE),
     )
@@ -68,8 +69,12 @@ def test_green_path_produces_approved_ticket() -> None:
     assert result.status == WorkflowStatus.READY_FOR_EXECUTION
     assert result.execution_risk_ticket is not None
     assert result.execution_risk_ticket.status == TicketStatus.APPROVED
-    assert result.gatekeeping_decision.color.value == "green"
-    assert result.rollback_to("M3 Mispricing & Watchlist Engine")["status"] == "armed"
+    assert result.thesis_snapshot.thesis_state == ThesisState.MISPRICING_WINDOW
+    assert result.watchlist_item.watchlist_status == WatchlistStatus.HIGH_PRIORITY
+    assert result.gatekeeping_decision.overall_gate.value in {"amber", "green"}
+    assert result.execution_risk_ticket.position_tier.value in {"starter", "half"}
+    assert result.execution_risk_ticket.execution_signal == "manual_only"
+    assert "M6 Execution Risk Ticket" in result.stage_snapshots
 
 
 def test_basis_deviation_prevents_green_gate() -> None:
@@ -96,7 +101,7 @@ def test_basis_deviation_prevents_green_gate() -> None:
     )
 
     assert result.market_context.basis_deviation_flag is True
-    assert result.gatekeeping_decision.color.value != "green"
+    assert result.gatekeeping_decision.overall_gate.value != "green"
 
 
 def test_gate_rejection_stops_before_ticket_generation() -> None:
@@ -109,9 +114,10 @@ def test_gate_rejection_stops_before_ticket_generation() -> None:
 
     assert result.status == WorkflowStatus.REJECTED
     assert result.execution_risk_ticket is None
+    assert "M6 Execution Risk Ticket" not in result.stage_snapshots
 
 
-def test_red_gate_still_emits_rejected_ticket_conclusion() -> None:
+def test_red_gate_blocks_ticket_generation() -> None:
     engine = ShortEurWorkflowEngine(WorkflowConfig())
     near_expiry = IBKRExecutionSnapshot(
         as_of=datetime(2026, 3, 15, 8, 0, tzinfo=timezone.utc),
@@ -134,9 +140,7 @@ def test_red_gate_still_emits_rejected_ticket_conclusion() -> None:
         gate_approval=GateApproval(action=GateApprovalAction.APPROVE),
     )
 
+    assert result.gatekeeping_decision.overall_gate.value == "red"
     assert result.status == WorkflowStatus.REJECTED
-    assert result.execution_risk_ticket is not None
-    assert result.execution_risk_ticket.status == TicketStatus.REJECTED
-    assert result.execution_risk_ticket.tier.value == "no_trade"
-    assert "M6 Execution Risk Ticket" in result.stage_snapshots
-    assert "Ticket Status" in result.stage_snapshots
+    assert result.execution_risk_ticket is None
+    assert "M6 Execution Risk Ticket" not in result.stage_snapshots

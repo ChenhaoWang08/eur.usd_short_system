@@ -7,9 +7,9 @@ from .config import WorkflowConfig
 from .domain import (
     AuditEntry,
     ExecutionRiskTicket,
-    GateColor,
     GateApproval,
     GateApprovalAction,
+    GateColor,
     GatekeepingDecision,
     IBKRExecutionSnapshot,
     LSEGResearchSnapshot,
@@ -31,22 +31,6 @@ from .m6_execution_risk_ticket import ExecutionRiskTicketEngine
 from .serialization import to_serializable
 
 
-_TIER_ORDER = [
-    SuggestedTier.TIER_1,
-    SuggestedTier.TIER_2,
-    SuggestedTier.TIER_3,
-    SuggestedTier.NO_TRADE,
-]
-
-
-def _downgrade_tier(tier: SuggestedTier) -> SuggestedTier:
-    try:
-        index = _TIER_ORDER.index(tier)
-    except ValueError:
-        return SuggestedTier.NO_TRADE
-    return _TIER_ORDER[min(index + 1, len(_TIER_ORDER) - 1)]
-
-
 class ShortEurWorkflowEngine:
     def __init__(self, config: WorkflowConfig) -> None:
         self.config = config
@@ -62,7 +46,7 @@ class ShortEurWorkflowEngine:
         self,
         research_snapshot: LSEGResearchSnapshot,
         execution_snapshot: IBKRExecutionSnapshot,
-        previous_state: ThesisState = ThesisState.NEUTRAL,
+        previous_state: ThesisState | None = None,
         gate_approval: GateApproval | None = None,
         ticket_approval: TicketApproval | None = None,
         now: datetime | None = None,
@@ -92,7 +76,7 @@ class ShortEurWorkflowEngine:
         event_driver_pack = self.event_driver.run(market_context)
         record(
             "M1 Event Driver Pack",
-            "Scored front-end repricing, curve confirmation, event window, and vol regime.",
+            "Generated front-end, spread, curve, and vol driver pack.",
             event_driver_pack,
         )
 
@@ -103,7 +87,7 @@ class ShortEurWorkflowEngine:
         )
         record(
             "M2 Thesis State Machine",
-            "Updated the Short EUR thesis state.",
+            "Updated event-driven thesis state and expiry hint.",
             thesis_snapshot,
         )
 
@@ -114,14 +98,18 @@ class ShortEurWorkflowEngine:
         )
         record(
             "M3 Mispricing & Watchlist Engine",
-            "Translated thesis conviction into a quantifiable watchlist state.",
+            "Mapped aligned drivers and price divergence into watchlist status.",
             watchlist_item,
         )
 
-        research_risk_template = self.research_risk_engine.run(market_context, watchlist_item)
+        research_risk_template = self.research_risk_engine.run(
+            market_context,
+            watchlist_item,
+            thesis_snapshot,
+        )
         record(
             "M4 Research Risk Template",
-            "Built spot-language risk template for later futures translation.",
+            "Prepared research-layer entry zone, invalidations, and validity window.",
             research_risk_template,
         )
 
@@ -129,19 +117,17 @@ class ShortEurWorkflowEngine:
             market_context,
             thesis_snapshot,
             watchlist_item,
+            research_risk_template,
         )
         record(
             "M5 Final Gatekeeping Engine",
-            "Generated final gate color and suggested execution tier.",
+            "Applied timing gate rule table to realtime execution data.",
             gatekeeping_decision,
         )
 
-        execution_risk_ticket: ExecutionRiskTicket | None = None
-        status = WorkflowStatus.WAITING_GATE_APPROVAL
-
         if gate_approval is None:
             return WorkflowResult(
-                status=status,
+                status=WorkflowStatus.WAITING_GATE_APPROVAL,
                 market_context=market_context,
                 event_driver_pack=event_driver_pack,
                 thesis_snapshot=thesis_snapshot,
@@ -156,7 +142,7 @@ class ShortEurWorkflowEngine:
             )
 
         record("Gate Approval", "Applied manual gate approval.", gate_approval)
-        if gate_approval.action == GateApprovalAction.REJECT:
+        if gate_approval.action == GateApprovalAction.REJECT or gatekeeping_decision.overall_gate == GateColor.RED:
             return WorkflowResult(
                 status=WorkflowStatus.REJECTED,
                 market_context=market_context,
@@ -176,32 +162,7 @@ class ShortEurWorkflowEngine:
             gatekeeping_decision=gatekeeping_decision,
             gate_approval=gate_approval,
         )
-        execution_risk_ticket = self.execution_ticket_engine.run(
-            market_context,
-            gatekeeping_decision,
-            approved_tier,
-            research_risk_template,
-        )
-        record(
-            "M6 Execution Risk Ticket",
-            "Translated spot risk template into futures ticket semantics.",
-            execution_risk_ticket,
-        )
-
-        if gatekeeping_decision.color == GateColor.RED:
-            execution_risk_ticket = replace(
-                execution_risk_ticket,
-                status=TicketStatus.REJECTED,
-                notes=execution_risk_ticket.notes
-                + (
-                    "Final gate is red; this ticket is retained as a no-trade conclusion only.",
-                ),
-            )
-            record(
-                "Ticket Status",
-                "Marked the execution ticket as rejected because final gate is red.",
-                execution_risk_ticket,
-            )
+        if approved_tier == SuggestedTier.NONE:
             return WorkflowResult(
                 status=WorkflowStatus.REJECTED,
                 market_context=market_context,
@@ -211,11 +172,25 @@ class ShortEurWorkflowEngine:
                 research_risk_template=research_risk_template,
                 gatekeeping_decision=gatekeeping_decision,
                 gate_approval=gate_approval,
-                execution_risk_ticket=execution_risk_ticket,
-                ticket_approval=None,
+                execution_risk_ticket=None,
+                ticket_approval=ticket_approval,
                 audit_trail=tuple(audit_trail),
                 stage_snapshots=stage_snapshots,
             )
+
+        execution_risk_ticket: ExecutionRiskTicket
+        execution_risk_ticket = self.execution_ticket_engine.run(
+            market_context,
+            thesis_snapshot,
+            gatekeeping_decision,
+            approved_tier,
+            research_risk_template,
+        )
+        record(
+            "M6 Execution Risk Ticket",
+            "Generated final execution risk ticket from gate and research template.",
+            execution_risk_ticket,
+        )
 
         if ticket_approval is None:
             return WorkflowResult(
@@ -235,21 +210,15 @@ class ShortEurWorkflowEngine:
 
         record("Ticket Approval", "Applied manual ticket approval.", ticket_approval)
         if ticket_approval.action == TicketApprovalAction.REJECT:
-            execution_risk_ticket = replace(
-                execution_risk_ticket,
-                status=TicketStatus.REJECTED,
-            )
+            execution_risk_ticket = replace(execution_risk_ticket, status=TicketStatus.REJECTED)
             status = WorkflowStatus.REJECTED
         else:
-            execution_risk_ticket = replace(
-                execution_risk_ticket,
-                status=TicketStatus.APPROVED,
-            )
+            execution_risk_ticket = replace(execution_risk_ticket, status=TicketStatus.APPROVED)
             status = WorkflowStatus.READY_FOR_EXECUTION
 
         record(
             "Ticket Status",
-            "Updated the execution ticket status after manual approval.",
+            "Updated the execution ticket status after manual ticket approval.",
             execution_risk_ticket,
         )
 
@@ -273,8 +242,12 @@ class ShortEurWorkflowEngine:
         gatekeeping_decision: GatekeepingDecision,
         gate_approval: GateApproval,
     ) -> SuggestedTier:
+        if gatekeeping_decision.overall_gate == GateColor.RED:
+            return SuggestedTier.NONE
         if gate_approval.approved_tier is not None:
             return gate_approval.approved_tier
+        if gatekeeping_decision.overall_gate == GateColor.AMBER:
+            return SuggestedTier.STARTER
         if gate_approval.action == GateApprovalAction.DOWNGRADE:
-            return _downgrade_tier(gatekeeping_decision.suggested_tier)
+            return SuggestedTier.STARTER
         return gatekeeping_decision.suggested_tier
