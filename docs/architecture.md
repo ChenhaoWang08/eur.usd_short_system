@@ -1,72 +1,68 @@
 # Architecture Notes
 
-## 首版目标
+## v1.5 目标
 
-这个版本先解决三件事：
+这个版本把 Short EUR 主链路升级为：
 
-1. 把 Short EUR 的 PFTM 工作流拆成明确的 `M0-M6`
-2. 把两个审批点写进主流程，而不是事后补丁
-3. 让每个阶段都留下可审计、可回滚的快照
+- 上层 `regime-aware thesis`
+- 下层 `event-driven execution`
+
+也就是：
+
+1. 先判断 short EUR 的中期宏观环境是否仍成立
+2. 再判断当前是否出现新的可交易 episode
+3. 最后再用 mispricing、gate、ticket 完成 timing 与执行票据生成
 
 ## 模块职责
 
 ### M0 Data Adapter Layer
 
-- 接收 `LSEGResearchSnapshot` 与 `IBKRExecutionSnapshot`
-- 统一时间语义、延迟检查与字段标准化
+- 标准化 `LSEGResearchSnapshot` 与 `IBKRExecutionSnapshot`
 - 显式产出：
   - `signal_object`
   - `execution_object`
   - `signal_exec_basis`
   - `basis_deviation_flag`
 
-### M1 Event Driver Pack
+### M1 Driver Pack
 
-- 聚焦事件驱动 short EUR 的触发来源
-- 当前首版使用以下代理变量：
-  - ECB/Fed OIS 前端重定价差
-  - EU/US 2Y 与 10Y 利差确认
-  - event window 是否激活
-  - realized/implied vol 是否支持主题延续
+- 结构化 OIS、spread、curve、vol driver
+- 不直接输出交易结论
 
-### M2 Thesis State Machine
+### M1.5 Regime Layer
 
-- 根据 `M1` 输出把 thesis 维护为：
-  - `neutral`
-  - `monitoring`
-  - `active_short`
-  - `conviction_short`
-  - `invalidated`
+- 输出 `RegimeDecision`
+- 回答“大方向是否仍偏 short EUR”
+- 只能使用研究层数据
+
+### M2 Episode State Machine
+
+- 输出 `EpisodeSnapshot`
+- 回答“当前这是不是一段新的交易窗口，以及走到哪一阶段了”
+- 支持 exhausted 后的合法 reseed
 
 ### M3 Mispricing & Watchlist Engine
 
-- 衡量 `EUR/USD spot` 相对 fair value 的错价
-- 只做单策略 watchlist，不做全市场 ranking
-- basis 偏离时不会直接视为可执行 `armed`
+- 量化当前 regime 下的错价窗口
+- 允许同一 regime 下多次重开 watchlist
+- 低波动率只作为增强条件
 
 ### M4 Research Risk Template
 
-- 从研究层生成 spot 语义下的 entry / stop / target 框架
-- 用 realized vol 推出 stop / target 的第一版模板
-- 明确保留 thesis invalidation 条件
+- 生成研究层 entry / invalidation / target
+- 明确区分 `episode / regime / event` 失效逻辑
 
 ### M5 Final Gatekeeping Engine
 
-- 使用 IBKR 实时价格判断：
-  - timing
-  - price action
-  - spread quality
-  - expiry hygiene
-  - basis 偏离是否需要降级
-- 输出：
-  - `red / amber / green`
-  - `suggested_tier`
+- 使用 IBKR 实时价格做最终 timing
+- 输出 `red / amber / green`
+- 不得改写 regime
 
 ### M6 Execution Risk Ticket
 
-- 将 spot 语义的研究风险模板映射成 futures 票据
-- 明确保留 `manual_only`
-- 不包含自动下单行为
+- 生成最终 futures 风险票据
+- 增加 `parent_regime_id / episode_version_id / contract_continuity_note`
+- 不自动下单，不自动 roll
 
 ## 审批流
 
@@ -83,14 +79,6 @@
 
 ## 回滚机制
 
-- `WorkflowResult.stage_snapshots` 保存每一阶段的序列化快照
+- `WorkflowResult.stage_snapshots` 保存阶段性快照
 - `WorkflowResult.rollback_to(stage_name)` 返回对应阶段快照副本
-- 首版回滚是“恢复到该阶段的已知输出”，不负责反向修改外部系统
-
-## 后续扩展方向
-
-- 接入真实 LSEG Workspace adapter
-- 接入真实 IBKR contract resolver / realtime bars
-- 增加持久化 journal
-- 加入 event calendar 与 regime backfill
-- 增加更细的 tier sizing policy
+- `enable_regime_layer=false` 时可退回 v1 event-driven 路径

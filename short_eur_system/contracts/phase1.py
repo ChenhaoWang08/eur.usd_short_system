@@ -27,6 +27,7 @@ class SignalSnapshot:
     error_state: ErrorState
     signal_spot_eurusd: float
     signal_object: SignalObject = SignalObject.EURUSD_SPOT
+    runtime_mode: str = "replay"
     eur_ois_3m: float | None = None
     eur_ois_1y: float | None = None
     usd_ois_3m: float | None = None
@@ -43,6 +44,8 @@ class SignalSnapshot:
         ensure_positive_number("signal_spot_eurusd", self.signal_spot_eurusd)
         if self.signal_object != SignalObject.EURUSD_SPOT:
             raise ContractValidationError("signal_object must be fixed to EURUSD_spot")
+        if self.runtime_mode not in {"live", "replay"}:
+            raise ContractValidationError("runtime_mode must be either live or replay")
         if _all_missing(
             (
                 self.eur_ois_3m,
@@ -58,6 +61,8 @@ class SignalSnapshot:
             raise ContractValidationError(
                 "At least one OIS or curve field must be present in SignalSnapshot"
             )
+        if self.runtime_mode == "live" and self.eurusd_iv is None:
+            raise ContractValidationError("eurusd_iv is required in live mode")
 
 
 @dataclass(frozen=True)
@@ -117,29 +122,65 @@ class DriverPack:
 
 
 @dataclass(frozen=True)
-class ThesisState:
+class RegimeDecision:
     provenance: DataProvenance
     error_state: ErrorState
-    thesis_state: str
-    thesis_status: str
-    thesis_version_id: str
-    thesis_expiry_hint: datetime
+    regime_state: str
+    regime_version_id: str
+    regime_start_time: datetime
+    regime_refresh_reason: str
+    regime_summary_auto: str
+    regime_confidence: float | None = None
+    regime_half_life_hint: datetime | None = None
+    regime_break_conditions: list[str] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        ensure_non_empty_string("regime_state", self.regime_state)
+        ensure_non_empty_string("regime_version_id", self.regime_version_id)
+        ensure_utc_datetime("regime_start_time", self.regime_start_time)
+        ensure_non_empty_string("regime_refresh_reason", self.regime_refresh_reason)
+        ensure_non_empty_string("regime_summary_auto", self.regime_summary_auto)
+        ensure_probability("regime_confidence", self.regime_confidence)
+        if self.regime_half_life_hint is not None:
+            ensure_utc_datetime("regime_half_life_hint", self.regime_half_life_hint)
+        for index, item in enumerate(self.regime_break_conditions):
+            if not item or not item.strip():
+                raise ContractValidationError(
+                    f"regime_break_conditions[{index}] cannot be empty"
+                )
+
+
+@dataclass(frozen=True)
+class EpisodeState:
+    provenance: DataProvenance
+    error_state: ErrorState
+    episode_state: str
+    episode_status: str
+    episode_version_id: str
+    episode_expiry_hint: datetime
     state_transition_reason: str
+    episode_parent_regime_id: str
     dominant_driver: str | None = None
     dominant_driver_confidence: float | None = None
     next_catalyst: str | None = None
     state_transition_log: list[dict[str, Any]] = field(default_factory=list)
+    episode_reseed_eligible: bool = False
+    episode_reseed_reason: str | None = None
     override_applied: bool = False
 
     def __post_init__(self) -> None:
-        ensure_non_empty_string("thesis_state", self.thesis_state)
-        ensure_non_empty_string("thesis_status", self.thesis_status)
-        ensure_non_empty_string("thesis_version_id", self.thesis_version_id)
-        ensure_utc_datetime("thesis_expiry_hint", self.thesis_expiry_hint)
+        ensure_non_empty_string("episode_state", self.episode_state)
+        ensure_non_empty_string("episode_status", self.episode_status)
+        ensure_non_empty_string("episode_version_id", self.episode_version_id)
+        ensure_utc_datetime("episode_expiry_hint", self.episode_expiry_hint)
         ensure_non_empty_string("state_transition_reason", self.state_transition_reason)
+        ensure_non_empty_string("episode_parent_regime_id", self.episode_parent_regime_id)
         ensure_probability("dominant_driver_confidence", self.dominant_driver_confidence)
         for index, item in enumerate(self.state_transition_log):
             if not item:
                 raise ContractValidationError(
                     f"state_transition_log[{index}] cannot be an empty object"
                 )
+
+
+ThesisState = EpisodeState

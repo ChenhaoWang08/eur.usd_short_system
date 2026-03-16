@@ -1,10 +1,24 @@
 [workflow]
+enable_regime_layer = true
+enable_episode_reseed = true
+enable_contract_continuity_note = true
 research_stale_after_minutes = 180
 execution_stale_after_seconds = 30
 basis_alert_threshold = 0.0015
 event_window_hours = 72
 event_near_hours = 24
 event_too_close_hours = 6
+event_override_min_bias = -1.0
+event_override_max_bias = 1.0
+event_override_name_max_length = 120
+event_override_hours_tolerance = 1.0
+manual_fair_value_estimate = 0.95
+ecb_ois_3m_ric = "ESTR3MAVG="
+fed_ois_3m_ric = "SOFR3MAVG="
+ecb_ois_1y_ric = "ESTR1YAVG="
+# .SR1Y is a provisional 1Y USD SOFR mapping.
+fed_ois_1y_ric = ".SR1Y"
+eurusd_iv_ric = "EUR3MO="
 invalidation_event_bias_threshold = 0.20
 front_end_bearish_threshold_bp = -5.0
 front_end_conviction_threshold_bp = -10.0
@@ -30,6 +44,11 @@ watchlist_high_priority_max_days = 3
 watchlist_on_max_days = 5
 default_ticket_validity_days = 3
 default_holding_period_days = 10
+regime_favorable_threshold = 0.60
+regime_invalid_threshold = 0.25
+regime_half_life_days = 15
+regime_neutral_gate_cap = true
+regime_fx_sanity_buffer = 0.0040
 stop_sigma_multiplier = 1.60
 target_sigma_multiplier = 2.80
 risk_budget_usd = 2500.0

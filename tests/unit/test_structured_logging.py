@@ -13,11 +13,12 @@ from short_eur_system.structured_logging import (
 
 def test_build_log_event_includes_required_fields() -> None:
     event = build_log_event(
-        module_name="M2 Thesis State Machine",
+        module_name="M2 Episode State Machine",
         source_tag="unit_test",
-        event_type="state_transition_log",
-        payload={"previous_state": "monitoring", "new_state": "active_short"},
-        thesis_version_id="thesis-001",
+        event_type="episode_state_transition_log",
+        payload={"previous_state": "EPISODE_IDLE", "new_state": "MISPRICING_WINDOW"},
+        regime_version_id="regime-001",
+        episode_version_id="episode-001",
         degraded_mode="ssot_pending",
         error_code="E_SAMPLE",
         timestamp=datetime(2026, 3, 15, 8, 0, tzinfo=timezone.utc),
@@ -25,11 +26,12 @@ def test_build_log_event_includes_required_fields() -> None:
 
     payload = event.as_dict()
     assert payload["timestamp"] == "2026-03-15T08:00:00+00:00"
-    assert payload["module_name"] == "M2 Thesis State Machine"
-    assert payload["thesis_version_id"] == "thesis-001"
+    assert payload["module_name"] == "M2 Episode State Machine"
+    assert payload["regime_version_id"] == "regime-001"
+    assert payload["episode_version_id"] == "episode-001"
     assert payload["source_tag"] == "unit_test"
-    assert payload["event_type"] == "state_transition_log"
-    assert payload["payload"]["new_state"] == "active_short"
+    assert payload["event_type"] == "episode_state_transition_log"
+    assert payload["payload"]["new_state"] == "MISPRICING_WINDOW"
     assert payload["error_code"] == "E_SAMPLE"
     assert payload["degraded_mode"] == "ssot_pending"
 

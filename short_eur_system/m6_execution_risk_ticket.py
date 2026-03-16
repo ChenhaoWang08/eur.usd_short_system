@@ -4,15 +4,17 @@ from .config import WorkflowConfig
 from .domain import (
     CanonicalMarketContext,
     DivergenceState,
+    EpisodeSnapshot,
+    EpisodeState,
     EventProximityState,
     ExecutionRiskTicket,
     GateColor,
     GatekeepingDecision,
+    RegimeDecision,
+    RegimeState,
     ResearchRiskTemplate,
     SignalSupport,
     SuggestedTier,
-    ThesisSnapshot,
-    ThesisState,
     TicketStatus,
 )
 
@@ -24,7 +26,8 @@ class ExecutionRiskTicketEngine:
     def run(
         self,
         context: CanonicalMarketContext,
-        thesis_snapshot: ThesisSnapshot,
+        regime_decision: RegimeDecision,
+        episode_snapshot: EpisodeSnapshot,
         gatekeeping_decision: GatekeepingDecision,
         approved_tier: SuggestedTier,
         research_risk_template: ResearchRiskTemplate,
@@ -32,10 +35,11 @@ class ExecutionRiskTicketEngine:
         execution = context.execution_snapshot
         self._validate_preconditions(
             context=context,
+            regime_decision=regime_decision,
             gatekeeping_decision=gatekeeping_decision,
             approved_tier=approved_tier,
             research_risk_template=research_risk_template,
-            thesis_snapshot=thesis_snapshot,
+            episode_snapshot=episode_snapshot,
         )
 
         position_tier = approved_tier
@@ -69,9 +73,10 @@ class ExecutionRiskTicketEngine:
         )
         starter_size_hint = self._starter_size_hint(position_tier)
         price_invalidation = self._price_invalidation(position_tier)
-        thesis_invalidation = research_risk_template.thesis_invalidation or ""
+        episode_invalidation = research_risk_template.episode_invalidation or ""
+        regime_invalidation = research_risk_template.regime_invalidation or ""
         event_invalidation = research_risk_template.event_invalidation or ""
-        time_stop = self._time_stop(thesis_snapshot.thesis_state)
+        time_stop = self._time_stop(episode_snapshot.episode_state)
         event_hold_rule = self._event_hold_rule(
             gatekeeping_decision.event_proximity_state,
             position_tier,
@@ -81,35 +86,48 @@ class ExecutionRiskTicketEngine:
             position_tier,
         )
         post_event_add_rule = self._post_event_add_rule(position_tier)
+        roll_attention_flag = execution.days_to_expiry <= self.config.expiry_near_days
+        contract_continuity_note = self._contract_continuity_note(execution.days_to_expiry)
         trade_ticket_final = self._trade_ticket_final(
             execution_symbol=execution.front_contract,
+            parent_regime_id=regime_decision.regime_version_id,
+            episode_version_id=episode_snapshot.episode_version_id,
             position_tier=position_tier,
             entry_zone_final=entry_zone_final,
             hard_stop_final=hard_stop_final,
             soft_target_final=soft_target_final,
             price_invalidation=price_invalidation,
-            thesis_invalidation=thesis_invalidation,
+            episode_invalidation=episode_invalidation,
+            regime_invalidation=regime_invalidation,
             event_invalidation=event_invalidation,
             time_stop=time_stop,
             event_hold_rule=event_hold_rule,
             pre_event_reduce_rule=pre_event_reduce_rule,
             post_event_add_rule=post_event_add_rule,
+            contract_continuity_note=contract_continuity_note,
+            roll_attention_flag=roll_attention_flag,
         )
 
         return ExecutionRiskTicket(
             execution_symbol=execution.front_contract,
+            parent_regime_id=regime_decision.regime_version_id,
+            episode_version_id=episode_snapshot.episode_version_id,
             entry_zone_final=entry_zone_final,
             hard_stop_final=hard_stop_final,
             soft_target_final=soft_target_final,
             position_tier=position_tier,
             starter_size_hint=starter_size_hint,
             price_invalidation=price_invalidation,
-            thesis_invalidation=thesis_invalidation,
+            episode_invalidation=episode_invalidation,
+            regime_invalidation=regime_invalidation,
             event_invalidation=event_invalidation,
             time_stop=time_stop,
             event_hold_rule=event_hold_rule,
             pre_event_reduce_rule=pre_event_reduce_rule,
             post_event_add_rule=post_event_add_rule,
+            contract_continuity_note=contract_continuity_note,
+            roll_attention_flag=roll_attention_flag,
+            reentry_allowed_after_exhaustion=episode_snapshot.episode_reseed_eligible,
             trade_ticket_final=trade_ticket_final,
             gate_color=gatekeeping_decision.overall_gate,
             status=TicketStatus.PENDING_APPROVAL,
@@ -126,10 +144,11 @@ class ExecutionRiskTicketEngine:
         self,
         *,
         context: CanonicalMarketContext,
+        regime_decision: RegimeDecision,
         gatekeeping_decision: GatekeepingDecision,
         approved_tier: SuggestedTier,
         research_risk_template: ResearchRiskTemplate,
-        thesis_snapshot: ThesisSnapshot,
+        episode_snapshot: EpisodeSnapshot,
     ) -> None:
         execution = context.execution_snapshot
         if gatekeeping_decision.overall_gate == GateColor.RED:
@@ -144,15 +163,19 @@ class ExecutionRiskTicketEngine:
             raise ValueError("M6 requires a valid research ticket draft.")
         if self.config.risk_budget_usd <= 0:
             raise ValueError("M6 requires a positive risk budget.")
-        if not research_risk_template.thesis_invalidation:
-            raise ValueError("M6 requires thesis_invalidation.")
+        if self.config.enable_regime_layer and regime_decision.regime_state == RegimeState.SHORT_EUR_INVALID:
+            raise ValueError("M6 cannot generate a ticket when regime_state is short_eur_invalid.")
+        if not research_risk_template.episode_invalidation:
+            raise ValueError("M6 requires episode_invalidation.")
+        if not research_risk_template.regime_invalidation:
+            raise ValueError("M6 requires regime_invalidation.")
         if not research_risk_template.event_invalidation:
             raise ValueError("M6 requires event_invalidation.")
-        if thesis_snapshot.thesis_state not in {
-            ThesisState.MISPRICING_WINDOW,
-            ThesisState.REPRICING_CONFIRMATION,
+        if episode_snapshot.episode_state not in {
+            EpisodeState.MISPRICING_WINDOW,
+            EpisodeState.REPRICING_CONFIRMATION,
         }:
-            raise ValueError("M6 only tickets MISPRICING_WINDOW or REPRICING_CONFIRMATION states.")
+            raise ValueError("M6 only tickets MISPRICING_WINDOW or REPRICING_CONFIRMATION episodes.")
         if gatekeeping_decision.deviation_state == DivergenceState.LARGE:
             raise ValueError("M6 cannot ticket large live-vs-research deviation.")
 
@@ -231,17 +254,17 @@ class ExecutionRiskTicketEngine:
             return "Exit if execution price invalidates the starter entry thesis zone"
         return "Exit if execution price breaks the final confirmed structure supporting the short thesis"
 
-    def _time_stop(self, thesis_state: ThesisState) -> str:
-        if thesis_state == ThesisState.MISPRICING_WINDOW:
+    def _time_stop(self, episode_state: EpisodeState) -> str:
+        if episode_state == EpisodeState.MISPRICING_WINDOW:
             return (
                 f"Exit if repricing confirmation does not emerge within {self.config.mispricing_window_max_days} "
                 "trading days."
             )
-        if thesis_state == ThesisState.REPRICING_CONFIRMATION:
+        if episode_state == EpisodeState.REPRICING_CONFIRMATION:
             return (
                 f"Exit if confirmation stalls within {self.config.repricing_confirmation_max_days} trading days."
             )
-        raise ValueError("M6 requires a mature thesis_state for time_stop.")
+        raise ValueError("M6 requires a mature episode_state for time_stop.")
 
     def _event_hold_rule(
         self,
@@ -251,7 +274,7 @@ class ExecutionRiskTicketEngine:
         if event_proximity_state == EventProximityState.FAR and position_tier == SuggestedTier.STARTER:
             return "Holding allowed under normal review cadence"
         if event_proximity_state == EventProximityState.FAR and position_tier == SuggestedTier.HALF:
-            return "Holding allowed if thesis and price action remain aligned"
+            return "Holding allowed if regime and episode remain aligned"
         if event_proximity_state == EventProximityState.NEAR and position_tier == SuggestedTier.STARTER:
             return "Holding allowed only with elevated review caution"
         if event_proximity_state == EventProximityState.NEAR and position_tier == SuggestedTier.HALF:
@@ -278,40 +301,61 @@ class ExecutionRiskTicketEngine:
             return "No automatic add; require new ticket cycle"
         return "No add allowed"
 
+    def _contract_continuity_note(self, days_to_expiry: int) -> str | None:
+        if not self.config.enable_contract_continuity_note:
+            return None
+        if days_to_expiry <= self.config.expiry_near_days:
+            return (
+                "Front contract is entering the roll-attention zone. Re-run the full workflow on the next front "
+                "contract before issuing a replacement ticket; do not auto-roll this ticket."
+            )
+        return "Front contract continuity is acceptable for the current ticket window."
+
     def _trade_ticket_final(
         self,
         *,
         execution_symbol: str,
+        parent_regime_id: str,
+        episode_version_id: str,
         position_tier: SuggestedTier,
         entry_zone_final: dict[str, float],
         hard_stop_final: float,
         soft_target_final: float,
         price_invalidation: str,
-        thesis_invalidation: str,
+        episode_invalidation: str,
+        regime_invalidation: str,
         event_invalidation: str,
         time_stop: str,
         event_hold_rule: str,
         pre_event_reduce_rule: str,
         post_event_add_rule: str,
+        contract_continuity_note: str | None,
+        roll_attention_flag: bool,
     ) -> str:
-        return "\n".join(
-            [
-                "Section 1 - Instrument",
-                f"execution_symbol: {execution_symbol}",
-                f"position_tier: {position_tier.value}",
-                "Section 2 - Entry",
-                f"entry_zone_final: {entry_zone_final['low']:.6f} to {entry_zone_final['high']:.6f}",
-                "Section 3 - Risk",
-                f"hard_stop_final: {hard_stop_final:.6f}",
-                f"price_invalidation: {price_invalidation}",
-                f"thesis_invalidation: {thesis_invalidation}",
-                f"event_invalidation: {event_invalidation}",
-                f"time_stop: {time_stop}",
-                "Section 4 - Reward",
-                f"soft_target_final: {soft_target_final:.6f}",
-                "Section 5 - Event Handling",
-                f"event_hold_rule: {event_hold_rule}",
-                f"pre_event_reduce_rule: {pre_event_reduce_rule}",
-                f"post_event_add_rule: {post_event_add_rule}",
-            ]
-        )
+        lines = [
+            "Section 1 - Instrument",
+            f"execution_symbol: {execution_symbol}",
+            f"parent_regime_id: {parent_regime_id}",
+            f"episode_version_id: {episode_version_id}",
+            f"position_tier: {position_tier.value}",
+            "Section 2 - Entry",
+            f"entry_zone_final: {entry_zone_final['low']:.6f} to {entry_zone_final['high']:.6f}",
+            "Section 3 - Risk",
+            f"hard_stop_final: {hard_stop_final:.6f}",
+            f"price_invalidation: {price_invalidation}",
+            f"episode_invalidation: {episode_invalidation}",
+            f"regime_invalidation: {regime_invalidation}",
+            f"event_invalidation: {event_invalidation}",
+            f"time_stop: {time_stop}",
+            "Section 4 - Reward",
+            f"soft_target_final: {soft_target_final:.6f}",
+            "Section 5 - Event Handling",
+            f"event_hold_rule: {event_hold_rule}",
+            f"pre_event_reduce_rule: {pre_event_reduce_rule}",
+            f"post_event_add_rule: {post_event_add_rule}",
+            "Section 6 - Continuity",
+            f"roll_attention_flag: {str(roll_attention_flag).lower()}",
+        ]
+        if contract_continuity_note:
+            lines.append(f"contract_continuity_note: {contract_continuity_note}")
+        return "\n".join(lines)

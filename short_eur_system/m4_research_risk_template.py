@@ -6,12 +6,15 @@ from math import sqrt
 from .config import WorkflowConfig
 from .domain import (
     CanonicalMarketContext,
+    EpisodeSnapshot,
+    EpisodeState,
+    RegimeDecision,
+    RegimeState,
     ResearchRiskTemplate,
-    ThesisSnapshot,
-    ThesisState,
     WatchlistItem,
     WatchlistStatus,
 )
+from .runtime_errors import WorkflowRuntimeError
 
 
 class ResearchRiskTemplateEngine:
@@ -22,9 +25,24 @@ class ResearchRiskTemplateEngine:
         self,
         context: CanonicalMarketContext,
         watchlist_item: WatchlistItem,
-        thesis_snapshot: ThesisSnapshot,
+        regime_decision: RegimeDecision,
+        episode_snapshot: EpisodeSnapshot,
     ) -> ResearchRiskTemplate:
         research = context.research_snapshot
+        if research.data_mode == "live" and research.eurusd_implied_vol_pct is None:
+            raise WorkflowRuntimeError(
+                module_name="M4 Research Risk Template",
+                source_tag="LSEG",
+                error_code="M0_REQUIRED_SIGNAL_FIELD_MISSING",
+                error_message="Live IV is required before M4 can generate a research risk draft.",
+                blocking=True,
+                degraded_mode=False,
+                payload={
+                    "field_name": "eurusd_implied_vol_pct",
+                    "fetch_mode": research.data_mode,
+                    "reason": "live IV missing at M4 boundary",
+                },
+            )
         entry_zone = watchlist_item.entry_reference_zone_research
         implied_vol = research.eurusd_implied_vol_pct
         realized_vol = research.eurusd_realized_vol_pct
@@ -53,13 +71,14 @@ class ResearchRiskTemplateEngine:
             else "medium"
         )
         is_valid = (
-            entry_zone is not None
+            regime_decision.regime_state != RegimeState.SHORT_EUR_INVALID
+            and entry_zone is not None
             and watchlist_item.watchlist_status != WatchlistStatus.OFF
-            and thesis_snapshot.thesis_state
-            not in {ThesisState.THESIS_EXHAUSTED, ThesisState.THESIS_INVALIDATED}
+            and episode_snapshot.episode_state
+            not in {EpisodeState.EPISODE_EXHAUSTED, EpisodeState.EPISODE_INVALIDATED, EpisodeState.EPISODE_IDLE}
         )
         validity_end = min(
-            thesis_snapshot.thesis_expiry_hint,
+            episode_snapshot.episode_expiry_hint,
             research.as_of + timedelta(days=self.config.default_ticket_validity_days),
         )
 
@@ -69,11 +88,16 @@ class ResearchRiskTemplateEngine:
             research_invalidation=(
                 f"Invalidate the research setup if EUR/USD spot trades above {research_invalidation_price:.4f}."
             ),
-            thesis_invalidation=(
-                "Front-end repricing and curve confirmation no longer support the short EUR thesis."
+            episode_invalidation=(
+                "Invalidate the current episode if front-end repricing and curve confirmation stop supporting "
+                "the live short EUR window."
+            ),
+            regime_invalidation=(
+                "Invalidate the higher-level regime if research-layer policy, curve, and macro confirmation "
+                "no longer support a persistent short EUR bias."
             ),
             event_invalidation=(
-                f"Invalidate if the {research.event_name} path no longer matches the thesis interpretation."
+                f"Invalidate if the {research.event_name} path no longer matches the episode interpretation."
             ),
             research_soft_target=research_soft_target,
             ticket_validity_window={
@@ -82,7 +106,8 @@ class ResearchRiskTemplateEngine:
             },
             research_rr_estimate=rr_estimate,
             event_risk_note=(
-                f"Next catalyst={research.event_name}; hours_to_event={research.hours_to_event:.1f}."
+                f"Next catalyst={research.event_name}; hours_to_event={research.hours_to_event:.1f}; "
+                f"regime={regime_decision.regime_state.value}; episode={episode_snapshot.episode_state.value}."
             ),
             draft_confidence=draft_confidence,
             is_valid=is_valid,

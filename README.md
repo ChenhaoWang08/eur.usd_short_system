@@ -1,65 +1,99 @@
 # Short EUR System
 
-面向 **event-driven short EUR/USD thesis** 的首版 PFTM 工作流骨架。
+面向 `regime-aware short EUR/USD thesis / event-driven execution` 的 PFTM 工作流实现。
 
-当前仓库已经补齐 `Phase 0` 所需的文档与工程骨架：
+## 当前版本
 
-- 冻结文档入口见 [docs/README.md](/Users/chenhaowang/Desktop/futsthuil/docs/README.md)
-- 结构化日志 skeleton 见 [structured_logging.py](/Users/chenhaowang/Desktop/futsthuil/short_eur_system/structured_logging.py)
-- 测试入口脚本见 [run_tests.sh](/Users/chenhaowang/Desktop/futsthuil/scripts/run_tests.sh)
+当前仓库已经落地到 `v1.5` 主链路：
 
-在 `SSOT / INTERFACE_CONTRACTS / ACCEPTANCE_TESTS` 未由业务侧最终签字前，当前实现应视为 **provisional scaffold**，后续 `Phase 1+` 变更需要先对齐这些文档。
+- `M0 Data Adapter Layer`
+- `M1 Driver Pack`
+- `M1.5 Regime Layer`
+- `M2 Episode State Machine`
+- `M3 Mispricing & Watchlist Engine`
+- `M4 Research Risk Template`
+- `M5 Final Gatekeeping Engine`
+- `M6 Execution Risk Ticket`
 
-当前版本聚焦：
+系统保持以下边界不变：
 
 - 单一策略：`Short EUR`
 - 单一研究对象：`EUR/USD spot`
 - 单一执行对象：`EUR futures front contract`
 - 双数据层：`LSEG Workspace API（延迟）` + `IBKR（实时）`
 - 双审批点：`Gate Approval` + `Ticket Approval`
+- 不自动下单
 
-## 模块映射
+## 核心升级
 
-- `M0 Data Adapter Layer`
-- `M1 Event Driver Pack`
-- `M2 Thesis State Machine`
-- `M3 Mispricing & Watchlist Engine`
-- `M4 Research Risk Template`
-- `M5 Final Gatekeeping Engine`
-- `M6 Execution Risk Ticket`
+`v1.5` 的核心变化是把旧的单层 thesis 拆成：
 
-## 核心原则
+- `RegimeDecision`
+- `EpisodeSnapshot`
 
-- 显式区分 `signal_object = EUR/USD spot` 与 `execution_object = EUR futures front contract`
-- 每个阶段产出可序列化快照，便于审计与回滚
-- 不自动下单，只生成可审批的执行风险票据
-- 默认自动跑到审批点，人工只保留两个正式裁决动作
+也就是：
+
+- 上层判断中期 short EUR 宏观环境是否仍有效
+- 中层判断当前是否出现新的可交易 episode
+- 下层继续由 mispricing / gate / ticket 完成 timing 和出票
 
 ## 快速运行
 
+默认模式现在是 `live`，会直接从 `LSEG + IBKR` 自动接数：
+
 ```bash
-python3 -m short_eur_system --input examples/sample_payload.json --gate-action approve --ticket-action approve
+export ECB_OIS_3M_RIC='ESTR3MAVG='
+export FED_OIS_3M_RIC='SOFR3MAVG='
+export ECB_OIS_1Y_RIC='ESTR1YAVG='
+export FED_OIS_1Y_RIC='.SR1Y'
+export EURUSD_IV_RIC='EUR3MO='
+python3 -m short_eur_system --gate-action approve --ticket-action approve
+```
+
+其中 `.SR1Y` 当前作为 1Y USD SOFR 的 provisional live mapping 使用。
+
+如果 `LSEG` 事件桥接临时缺口需要人工补位，live 模式唯一允许的例外输入是结构化 `Event Override` 对象：
+
+```bash
+python3 -m short_eur_system --event-override examples/event_override.json --gate-action approve
+```
+
+`Event Override` 只能补 `event_name / event_time_utc / hours_to_event / event_bias`，不能补 `spot / OIS / yields / vol / bid / ask / last`，并且会进入 `override_log` 且受 `expires_at` TTL 约束。
+
+`fair_value_estimate` 当前仍是研究层人工输入，默认值固定在配置里为 `0.95`，不会从 `LSEG / IBKR` 自动抓取，也不走 `Event Override`。
+
+`EUR/USD implied vol` 在 `live` 模式下现在是必需字段，必须通过已配置的 `EURUSD_IV_RIC` 成功抓取；缺失或抓取失败会在 `M0` 阻断，而不是继续走降级路径。
+
+如果只想跑 fixture / replay，必须显式声明 `--mode replay`：
+
+```bash
+python3 -m short_eur_system --mode replay --input examples/sample_payload.json --gate-action approve --ticket-action approve
 ```
 
 输出为完整 JSON，包括：
 
-- thesis 状态
-- mispricing watchlist
-- gatekeeping 结果
-- execution risk ticket
-- audit trail
-- stage rollback snapshots
+- `regime_decision`
+- `episode_snapshot`
+- `watchlist_item`
+- `gatekeeping_decision`
+- `execution_risk_ticket`
+- `audit_trail`
+- `stage_snapshots`
+
+另外，仓库现在也提供了可选的飞书摘要生成层：
+
+- `build_run_summary`
+- `build_run_bundle`
+- `build_feishu_text_message`
 
 ## 运行测试
 
 ```bash
-pytest
+pytest -q
 ```
 
-## 当前假设
+## 文档
 
-- `signal_exec_basis = futures_mid - spot`
-- `basis_deviation_flag` 以固定阈值监控，而不是隐式假设现汇与期货可直接等价
-- 首版使用内置阈值和样例数据，后续再把 `M0` 接到真实 LSEG / IBKR adapter
-
-更多设计说明见 [docs/architecture.md](/Users/chenhaowang/Desktop/futsthuil/docs/architecture.md)。
+- 冻结文档入口见 [docs/README.md](/Users/chenhaowang/Desktop/futsthuil/docs/README.md)
+- 结构化日志见 [structured_logging.py](/Users/chenhaowang/Desktop/futsthuil/short_eur_system/structured_logging.py)
+- 设计概览见 [architecture.md](/Users/chenhaowang/Desktop/futsthuil/docs/architecture.md)

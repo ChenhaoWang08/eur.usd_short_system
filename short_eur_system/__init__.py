@@ -4,6 +4,11 @@ from .domain import (
     AuditEntry,
     CanonicalMarketContext,
     DivergenceState,
+    EpisodeSnapshot,
+    EpisodeState,
+    EpisodeStatus,
+    EventOverride,
+    EventOverrideReasonCode,
     EventProximityState,
     ExecutionRiskTicket,
     ExpiryProximityState,
@@ -14,12 +19,11 @@ from .domain import (
     IBKRExecutionSnapshot,
     IVState,
     LSEGResearchSnapshot,
+    RegimeDecision,
+    RegimeState,
     ResearchRiskTemplate,
     SignalSupport,
     SuggestedTier,
-    ThesisSnapshot,
-    ThesisState,
-    ThesisStatus,
     TicketApproval,
     TicketApprovalAction,
     TicketStatus,
@@ -29,12 +33,18 @@ from .domain import (
     WorkflowStatus,
 )
 from .engine import ShortEurWorkflowEngine
+from .feishu_notifier import build_feishu_text_message, build_run_bundle, build_run_summary
 
 __all__ = [
     "AlignmentState",
     "AuditEntry",
     "CanonicalMarketContext",
     "DivergenceState",
+    "EpisodeSnapshot",
+    "EpisodeState",
+    "EpisodeStatus",
+    "EventOverride",
+    "EventOverrideReasonCode",
     "EventProximityState",
     "ExecutionRiskTicket",
     "ExpiryProximityState",
@@ -45,13 +55,12 @@ __all__ = [
     "IBKRExecutionSnapshot",
     "IVState",
     "LSEGResearchSnapshot",
+    "RegimeDecision",
+    "RegimeState",
     "ResearchRiskTemplate",
     "SignalSupport",
     "ShortEurWorkflowEngine",
     "SuggestedTier",
-    "ThesisSnapshot",
-    "ThesisState",
-    "ThesisStatus",
     "TicketApproval",
     "TicketApprovalAction",
     "TicketStatus",
@@ -60,5 +69,14 @@ __all__ = [
     "WorkflowConfig",
     "WorkflowResult",
     "WorkflowStatus",
+    "build_feishu_text_message",
+    "build_run_bundle",
+    "build_run_summary",
     "load_config",
 ]
+
+ThesisSnapshot = EpisodeSnapshot
+ThesisState = EpisodeState
+ThesisStatus = EpisodeStatus
+
+__all__.extend(["ThesisSnapshot", "ThesisState", "ThesisStatus"])

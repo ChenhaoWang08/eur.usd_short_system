@@ -1,0 +1,14 @@
+{
+  "event_override": {
+    "enabled": true,
+    "event_name": "ECB bridge gap",
+    "event_time_utc": "2026-03-16T12:00:00+00:00",
+    "hours_to_event": 4.0,
+    "event_bias": -0.6,
+    "source_type": "manual_bridge",
+    "reason_code": "LSEG_CALENDAR_GAP",
+    "entered_by": "ops_user",
+    "entered_at": "2026-03-16T07:30:00+00:00",
+    "expires_at": "2026-03-16T13:00:00+00:00"
+  }
+}

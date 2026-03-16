@@ -4,14 +4,16 @@ from .config import WorkflowConfig
 from .domain import (
     CanonicalMarketContext,
     DivergenceState,
+    EpisodeSnapshot,
     EventProximityState,
     ExpiryProximityState,
     GateColor,
     GatekeepingDecision,
+    RegimeDecision,
+    RegimeState,
     ResearchRiskTemplate,
     SignalSupport,
     SuggestedTier,
-    ThesisSnapshot,
     WatchlistItem,
     WatchlistStatus,
 )
@@ -24,7 +26,8 @@ class FinalGatekeepingEngine:
     def run(
         self,
         context: CanonicalMarketContext,
-        thesis_snapshot: ThesisSnapshot,
+        regime_decision: RegimeDecision,
+        episode_snapshot: EpisodeSnapshot,
         watchlist_item: WatchlistItem,
         research_risk_template: ResearchRiskTemplate,
     ) -> GatekeepingDecision:
@@ -49,6 +52,8 @@ class FinalGatekeepingEngine:
         )
 
         hard_blockers: list[str] = []
+        if self.config.enable_regime_layer and regime_decision.regime_state == RegimeState.SHORT_EUR_INVALID:
+            hard_blockers.append("regime_invalid")
         if watchlist_item.watchlist_status == WatchlistStatus.OFF:
             hard_blockers.append("watchlist_off")
         if not research_risk_template.is_valid:
@@ -84,6 +89,11 @@ class FinalGatekeepingEngine:
             if overall_gate == GateColor.GREEN:
                 overall_gate = GateColor.AMBER
                 suggested_tier = SuggestedTier.STARTER
+        if self.config.enable_regime_layer and regime_decision.regime_state == RegimeState.NEUTRAL:
+            downgrade_reasons.append("regime_neutral")
+            if self.config.regime_neutral_gate_cap and overall_gate == GateColor.GREEN:
+                overall_gate = GateColor.AMBER
+                suggested_tier = SuggestedTier.STARTER
         if deviation_state == DivergenceState.LARGE:
             overall_gate = GateColor.RED
             suggested_tier = SuggestedTier.NONE
@@ -94,8 +104,11 @@ class FinalGatekeepingEngine:
             and event_proximity_state == EventProximityState.FAR
             and expiry_proximity_state == ExpiryProximityState.SAFE
             and not context.basis_deviation_flag
+            and regime_decision.regime_state == RegimeState.SHORT_EUR_FAVORABLE
         )
         final_gate_note_auto = (
+            f"Regime={regime_decision.regime_state.value}; "
+            f"Episode={episode_snapshot.episode_state.value}; "
             f"Trend={trend_support_state.value}; Deviation={deviation_state.value}; "
             f"Event={event_proximity_state.value}; Expiry={expiry_proximity_state.value}; "
             f"Gate={overall_gate.value}; Tier={suggested_tier.value}."
@@ -104,7 +117,8 @@ class FinalGatekeepingEngine:
         reasons = [
             f"live_vs_research_deviation={live_vs_research_deviation:.5f}",
             f"execution_spread={execution.spread:.5f}",
-            f"thesis_state={thesis_snapshot.thesis_state.value}",
+            f"episode_state={episode_snapshot.episode_state.value}",
+            f"regime_state={regime_decision.regime_state.value}",
         ]
         if downgrade_reasons:
             reasons.append("downgrade_reasons=" + ",".join(downgrade_reasons))
@@ -223,10 +237,9 @@ class FinalGatekeepingEngine:
             return GateColor.AMBER, SuggestedTier.STARTER
 
         if trend_support_state == SignalSupport.NEUTRAL and deviation_state == DivergenceState.SMALL:
-            if event_proximity_state == EventProximityState.FAR and expiry_proximity_state == ExpiryProximityState.SAFE:
-                return GateColor.AMBER, SuggestedTier.STARTER
-            if event_proximity_state == EventProximityState.NEAR and expiry_proximity_state == ExpiryProximityState.SAFE:
-                return GateColor.AMBER, SuggestedTier.STARTER
+            if event_proximity_state in {EventProximityState.FAR, EventProximityState.NEAR}:
+                if expiry_proximity_state == ExpiryProximityState.SAFE:
+                    return GateColor.AMBER, SuggestedTier.STARTER
             return GateColor.RED, SuggestedTier.NONE
 
         return GateColor.RED, SuggestedTier.NONE

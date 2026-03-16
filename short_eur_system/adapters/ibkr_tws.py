@@ -119,6 +119,7 @@ class IBKRTwsAdapter:
         self.config = config
 
     def fetch_execution_snapshot(self) -> IBKRExecutionSnapshot:
+        fetch_started_at = datetime.now(timezone.utc)
         _wait_for_api_banner(
             host=self.config.host,
             port=self.config.port,
@@ -176,10 +177,49 @@ class IBKRTwsAdapter:
             f"Live execution snapshot from TWS {self.config.host}:{self.config.port}.",
             f"Resolved front contract = {contract.localSymbol or contract.symbol}.",
         ]
+        missing_fields: list[str] = []
         if quote_fallback_used:
             notes.append(
                 "IBKR quote feed did not provide a usable bid/ask snapshot in time; execution prices fell back to the latest historical bar close."
             )
+            missing_fields.extend(["bid", "ask", "last"])
+
+        fetch_log = {
+            "adapter_name": "IBKRTwsAdapter",
+            "source_tag": "IBKR",
+            "requested_fields": [
+                "front_contract",
+                "expiry",
+                "days_to_expiry",
+                "bid",
+                "ask",
+                "last",
+                "bar_open",
+                "bar_high",
+                "bar_low",
+                "bar_close",
+                "session_vwap",
+            ],
+            "returned_fields": [
+                "front_contract",
+                "expiry",
+                "days_to_expiry",
+                "bid",
+                "ask",
+                "last",
+                "bar_open",
+                "bar_high",
+                "bar_low",
+                "bar_close",
+                "session_vwap",
+            ],
+            "missing_fields": sorted(set(missing_fields)),
+            "as_of": as_of.isoformat(),
+            "latency_seconds": max(0.0, (as_of - fetch_started_at).total_seconds()),
+            "mode": "live",
+            "ibkr_host": self.config.host,
+            "ibkr_port": self.config.port,
+        }
         return IBKRExecutionSnapshot(
             as_of=as_of,
             front_contract=contract.localSymbol or contract.symbol,
@@ -194,6 +234,9 @@ class IBKRTwsAdapter:
             bar_close=latest_bar.close,
             session_vwap=vwap,
             notes=tuple(notes),
+            source_tag="IBKR",
+            data_mode="live",
+            fetch_log=fetch_log,
         )
 
     def _resolve_contract_details(self, app: _IBKRSyncApp) -> ContractDetails:

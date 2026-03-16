@@ -8,12 +8,13 @@ from short_eur_system.contracts import (
     ContractValidationError,
     DataProvenance,
     DriverPack,
+    EpisodeState,
     ErrorState,
     ExecutionSnapshot,
     FreshnessFlag,
+    RegimeDecision,
     SignalSnapshot,
     SourceTag,
-    ThesisState,
 )
 
 
@@ -53,6 +54,17 @@ def test_signal_snapshot_requires_fixed_object_and_some_curve_data() -> None:
     assert snapshot.signal_spot_eurusd == 1.0820
 
 
+def test_signal_snapshot_requires_iv_in_live_mode() -> None:
+    with pytest.raises(ContractValidationError):
+        SignalSnapshot(
+            provenance=_provenance(),
+            error_state=ErrorState(),
+            signal_spot_eurusd=1.0820,
+            eur_ois_3m=2.15,
+            runtime_mode="live",
+        )
+
+
 def test_signal_snapshot_rejects_all_missing_ois_and_curve_fields() -> None:
     with pytest.raises(ContractValidationError):
         SignalSnapshot(
@@ -89,30 +101,49 @@ def test_driver_pack_requires_summary_even_in_degraded_mode() -> None:
     assert pack.driver_snapshot_summary
 
 
-def test_thesis_state_requires_core_metadata_and_default_log_shape() -> None:
-    thesis_state = ThesisState(
+def test_regime_decision_requires_core_metadata_and_non_empty_breaks() -> None:
+    regime = RegimeDecision(
         provenance=_provenance(SourceTag.DERIVED),
         error_state=ErrorState(),
-        thesis_state="monitoring",
-        thesis_status="live",
-        thesis_version_id="thesis-20260315-001",
-        thesis_expiry_hint=datetime(2026, 3, 16, 8, 30, tzinfo=timezone.utc),
-        state_transition_reason="Event entered active observation window.",
+        regime_state="short_eur_favorable",
+        regime_version_id="regime-20260315-001",
+        regime_start_time=datetime(2026, 3, 15, 8, 30, tzinfo=timezone.utc),
+        regime_refresh_reason="Drivers still favor short EUR.",
+        regime_summary_auto="Regime remains favorable.",
+        regime_break_conditions=["policy differential reverses"],
     )
 
-    assert thesis_state.override_applied is False
-    assert thesis_state.state_transition_log == []
+    assert regime.regime_confidence is None
+    assert regime.regime_break_conditions == ["policy differential reverses"]
 
 
-def test_thesis_state_rejects_empty_transition_log_items() -> None:
+def test_episode_state_requires_core_metadata_and_default_log_shape() -> None:
+    episode = EpisodeState(
+        provenance=_provenance(SourceTag.DERIVED),
+        error_state=ErrorState(),
+        episode_state="MISPRICING_WINDOW",
+        episode_status="confirm",
+        episode_version_id="episode-20260315-001",
+        episode_expiry_hint=datetime(2026, 3, 16, 8, 30, tzinfo=timezone.utc),
+        state_transition_reason="New regime-aware mispricing window is active.",
+        episode_parent_regime_id="regime-20260315-001",
+    )
+
+    assert episode.override_applied is False
+    assert episode.state_transition_log == []
+    assert episode.episode_reseed_eligible is False
+
+
+def test_episode_state_rejects_empty_transition_log_items() -> None:
     with pytest.raises(ContractValidationError):
-        ThesisState(
+        EpisodeState(
             provenance=_provenance(SourceTag.DERIVED),
             error_state=ErrorState(),
-            thesis_state="active_short",
-            thesis_status="live",
-            thesis_version_id="thesis-20260315-002",
-            thesis_expiry_hint=datetime(2026, 3, 16, 8, 30, tzinfo=timezone.utc),
-            state_transition_reason="Front-end repricing aligned with short EUR thesis.",
+            episode_state="REPRICING_CONFIRMATION",
+            episode_status="confirm",
+            episode_version_id="episode-20260315-002",
+            episode_expiry_hint=datetime(2026, 3, 16, 8, 30, tzinfo=timezone.utc),
+            state_transition_reason="Price is confirming the episode.",
+            episode_parent_regime_id="regime-20260315-001",
             state_transition_log=[{}],
         )

@@ -7,17 +7,25 @@ from enum import Enum
 from typing import Any
 
 
-class ThesisState(str, Enum):
+class RegimeState(str, Enum):
+    SHORT_EUR_FAVORABLE = "short_eur_favorable"
+    NEUTRAL = "neutral"
+    SHORT_EUR_INVALID = "short_eur_invalid"
+
+
+class EpisodeState(str, Enum):
+    EPISODE_IDLE = "EPISODE_IDLE"
     EVENT_SHOCK = "EVENT_SHOCK"
-    POLICY_OVERSHOOT = "POLICY_OVERSHOOT"
-    REPRICING_START = "REPRICING_START"
+    POLICY_REPRICING_START = "POLICY_REPRICING_START"
+    REPRICING_START = "POLICY_REPRICING_START"
     MISPRICING_WINDOW = "MISPRICING_WINDOW"
     REPRICING_CONFIRMATION = "REPRICING_CONFIRMATION"
-    THESIS_EXHAUSTED = "THESIS_EXHAUSTED"
-    THESIS_INVALIDATED = "THESIS_INVALIDATED"
+    EPISODE_EXHAUSTED = "EPISODE_EXHAUSTED"
+    EPISODE_INVALIDATED = "EPISODE_INVALIDATED"
 
 
-class ThesisStatus(str, Enum):
+class EpisodeStatus(str, Enum):
+    IDLE = "idle"
     CONFIRM = "confirm"
     WEAKEN = "weaken"
     INVALIDATE = "invalidate"
@@ -101,6 +109,26 @@ class WorkflowStatus(str, Enum):
     REJECTED = "rejected"
 
 
+class EventOverrideReasonCode(str, Enum):
+    LSEG_CALENDAR_GAP = "LSEG_CALENDAR_GAP"
+    LSEG_EVENT_TIME_MISSING = "LSEG_EVENT_TIME_MISSING"
+    LSEG_EVENT_METADATA_MISSING = "LSEG_EVENT_METADATA_MISSING"
+
+
+@dataclass(frozen=True)
+class EventOverride:
+    enabled: bool
+    event_name: str
+    event_time_utc: datetime
+    hours_to_event: float
+    event_bias: float
+    source_type: str
+    reason_code: EventOverrideReasonCode
+    entered_by: str
+    entered_at: datetime
+    expires_at: datetime
+
+
 @dataclass(frozen=True)
 class LSEGResearchSnapshot:
     as_of: datetime
@@ -121,6 +149,11 @@ class LSEGResearchSnapshot:
     event_bias: float
     notes: tuple[str, ...] = ()
     signal_object: str = "EUR/USD spot"
+    source_tag: str = "LSEG"
+    data_mode: str = "replay"
+    fetch_log: dict[str, Any] | None = None
+    event_override: EventOverride | None = None
+    override_log: tuple[dict[str, Any], ...] = ()
 
     @property
     def eu_us_2y_spread_bp(self) -> float:
@@ -162,6 +195,9 @@ class IBKRExecutionSnapshot:
     session_vwap: float
     notes: tuple[str, ...] = ()
     execution_object: str = "EUR futures front contract"
+    source_tag: str = "IBKR"
+    data_mode: str = "replay"
+    fetch_log: dict[str, Any] | None = None
 
     @property
     def mid_price(self) -> float:
@@ -185,6 +221,8 @@ class CanonicalMarketContext:
     execution_stale: bool
     research_latency_minutes: float
     execution_latency_seconds: float
+    runtime_mode: str
+    snapshot_assembly_log: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -234,22 +272,43 @@ class EventDriverPack:
 
 
 @dataclass(frozen=True)
-class ThesisSnapshot:
-    thesis_state: ThesisState
-    thesis_status: ThesisStatus
+class RegimeDecision:
+    regime_state: RegimeState
+    regime_confidence: float | None
+    regime_version_id: str
+    regime_start_time: datetime
+    regime_half_life_hint: datetime | None
+    regime_break_conditions: tuple[str, ...]
+    regime_refresh_reason: str
+    regime_summary_auto: str
+    regime_change_log: tuple[dict[str, Any], ...] = ()
+    previous_regime_state: RegimeState | None = None
+
+    @property
+    def state(self) -> RegimeState:
+        return self.regime_state
+
+
+@dataclass(frozen=True)
+class EpisodeSnapshot:
+    episode_state: EpisodeState
+    episode_status: EpisodeStatus
     dominant_driver: str | None
     dominant_driver_confidence: float | None
     next_catalyst: str | None
-    thesis_version_id: str
-    thesis_expiry_hint: datetime
+    episode_version_id: str
+    episode_expiry_hint: datetime
     state_transition_reason: str
+    episode_parent_regime_id: str
     state_transition_log: tuple[dict[str, Any], ...] = ()
+    episode_reseed_eligible: bool = False
+    episode_reseed_reason: str | None = None
     override_applied: bool = False
-    previous_state: ThesisState | None = None
+    previous_state: EpisodeState | None = None
 
     @property
-    def state(self) -> ThesisState:
-        return self.thesis_state
+    def state(self) -> EpisodeState:
+        return self.episode_state
 
     @property
     def conviction_score(self) -> float:
@@ -257,11 +316,27 @@ class ThesisSnapshot:
 
     @property
     def invalidation_flag(self) -> bool:
-        return self.thesis_status == ThesisStatus.INVALIDATE
+        return self.episode_status == EpisodeStatus.INVALIDATE
 
     @property
     def rationale(self) -> tuple[str, ...]:
         return (self.state_transition_reason,)
+
+    @property
+    def thesis_state(self) -> EpisodeState:
+        return self.episode_state
+
+    @property
+    def thesis_status(self) -> EpisodeStatus:
+        return self.episode_status
+
+    @property
+    def thesis_version_id(self) -> str:
+        return self.episode_version_id
+
+    @property
+    def thesis_expiry_hint(self) -> datetime:
+        return self.episode_expiry_hint
 
 
 @dataclass(frozen=True)
@@ -275,14 +350,22 @@ class WatchlistItem:
     watchlist_status: WatchlistStatus
     entry_reference_zone_research: dict[str, float] | None
     watchlist_note_auto: str
-    alignment_state: AlignmentState
+    regime_alignment_state: AlignmentState
+    episode_alignment_state: AlignmentState
     divergence_state: DivergenceState
     iv_state: IVState
+    window_generation_reason: str | None = None
+    window_decay_reason: str | None = None
+    window_reseed_flag: bool = False
     reasons: tuple[str, ...] = ()
 
     @property
     def status(self) -> WatchlistStatus:
         return self.watchlist_status
+
+    @property
+    def alignment_state(self) -> AlignmentState:
+        return self.episode_alignment_state
 
     @property
     def spot_fair_value_gap(self) -> float:
@@ -310,7 +393,8 @@ class ResearchRiskTemplate:
     research_entry_zone: dict[str, float] | None
     research_invalidation_price: float | None
     research_invalidation: str | None
-    thesis_invalidation: str | None
+    episode_invalidation: str | None
+    regime_invalidation: str | None
     event_invalidation: str | None
     research_soft_target: float | None
     ticket_validity_window: dict[str, datetime] | None
@@ -344,11 +428,16 @@ class ResearchRiskTemplate:
             trigger
             for trigger in (
                 self.research_invalidation,
-                self.thesis_invalidation,
+                self.episode_invalidation,
+                self.regime_invalidation,
                 self.event_invalidation,
             )
             if trigger is not None
         )
+
+    @property
+    def thesis_invalidation(self) -> str | None:
+        return self.episode_invalidation
 
 
 @dataclass(frozen=True)
@@ -390,18 +479,24 @@ class TicketApproval:
 @dataclass(frozen=True)
 class ExecutionRiskTicket:
     execution_symbol: str
+    parent_regime_id: str
+    episode_version_id: str
     entry_zone_final: dict[str, float]
     hard_stop_final: float
     soft_target_final: float
     position_tier: SuggestedTier
     starter_size_hint: str | None
     price_invalidation: str
-    thesis_invalidation: str
+    episode_invalidation: str
+    regime_invalidation: str
     event_invalidation: str
     time_stop: str
     event_hold_rule: str
     pre_event_reduce_rule: str
     post_event_add_rule: str
+    contract_continuity_note: str | None
+    roll_attention_flag: bool
+    reentry_allowed_after_exhaustion: bool
     trade_ticket_final: str
     gate_color: GateColor
     status: TicketStatus
@@ -419,6 +514,10 @@ class ExecutionRiskTicket:
     def tier(self) -> SuggestedTier:
         return self.position_tier
 
+    @property
+    def thesis_invalidation(self) -> str:
+        return self.episode_invalidation
+
 
 @dataclass(frozen=True)
 class AuditEntry:
@@ -433,7 +532,8 @@ class WorkflowResult:
     status: WorkflowStatus
     market_context: CanonicalMarketContext
     event_driver_pack: EventDriverPack
-    thesis_snapshot: ThesisSnapshot
+    regime_decision: RegimeDecision
+    episode_snapshot: EpisodeSnapshot
     watchlist_item: WatchlistItem
     research_risk_template: ResearchRiskTemplate
     gatekeeping_decision: GatekeepingDecision
@@ -443,7 +543,16 @@ class WorkflowResult:
     audit_trail: tuple[AuditEntry, ...] = field(default_factory=tuple)
     stage_snapshots: dict[str, dict[str, Any]] = field(default_factory=dict)
 
+    @property
+    def thesis_snapshot(self) -> EpisodeSnapshot:
+        return self.episode_snapshot
+
     def rollback_to(self, stage_name: str) -> dict[str, Any]:
         if stage_name not in self.stage_snapshots:
             raise KeyError(f"Unknown stage snapshot: {stage_name}")
         return deepcopy(self.stage_snapshots[stage_name])
+
+
+ThesisState = EpisodeState
+ThesisStatus = EpisodeStatus
+ThesisSnapshot = EpisodeSnapshot

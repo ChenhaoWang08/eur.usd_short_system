@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from .config import WorkflowConfig
 from .domain import CanonicalMarketContext, EventDriverPack
+from .runtime_errors import WorkflowRuntimeError
 
 
 def _clamp(value: float, low: float = 0.0, high: float = 1.0) -> float:
@@ -22,6 +23,20 @@ class EventDriverPackEngine:
 
     def run(self, context: CanonicalMarketContext) -> EventDriverPack:
         research = context.research_snapshot
+        if research.data_mode == "live" and research.eurusd_implied_vol_pct is None:
+            raise WorkflowRuntimeError(
+                module_name="M1 Driver Pack",
+                source_tag="LSEG",
+                error_code="M0_REQUIRED_SIGNAL_FIELD_MISSING",
+                error_message="Live IV is required before M1 can generate driver pack outputs.",
+                blocking=True,
+                degraded_mode=False,
+                payload={
+                    "field_name": "eurusd_implied_vol_pct",
+                    "fetch_mode": research.data_mode,
+                    "reason": "live IV missing at M1 boundary",
+                },
+            )
 
         eur_ois_slope = research.ecb_ois_1y_change_bp - research.ecb_ois_3m_change_bp
         usd_ois_slope = research.fed_ois_1y_change_bp - research.fed_ois_3m_change_bp
@@ -66,7 +81,7 @@ class EventDriverPackEngine:
             1.0
             if iv_complacency_flag
             else 0.5
-            if research.eurusd_implied_vol_pct is None
+            if research.eurusd_implied_vol_pct is None and research.data_mode != "live"
             else 0.0
         )
         driver_strength_score = _clamp(

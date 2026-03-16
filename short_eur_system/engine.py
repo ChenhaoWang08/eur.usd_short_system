@@ -6,6 +6,7 @@ from datetime import datetime
 from .config import WorkflowConfig
 from .domain import (
     AuditEntry,
+    EpisodeSnapshot,
     ExecutionRiskTicket,
     GateApproval,
     GateApprovalAction,
@@ -13,8 +14,9 @@ from .domain import (
     GatekeepingDecision,
     IBKRExecutionSnapshot,
     LSEGResearchSnapshot,
+    RegimeDecision,
     SuggestedTier,
-    ThesisState,
+    EpisodeState,
     TicketApproval,
     TicketApprovalAction,
     TicketStatus,
@@ -23,6 +25,7 @@ from .domain import (
 )
 from .m0_data_adapter import DataAdapterLayer
 from .m1_event_driver import EventDriverPackEngine
+from .m1_5_regime_layer import RegimeLayerEngine
 from .m2_thesis_state_machine import ThesisStateMachine
 from .m3_mispricing_watchlist import MispricingWatchlistEngine
 from .m4_research_risk_template import ResearchRiskTemplateEngine
@@ -36,6 +39,7 @@ class ShortEurWorkflowEngine:
         self.config = config
         self.data_adapter = DataAdapterLayer(config)
         self.event_driver = EventDriverPackEngine(config)
+        self.regime_layer = RegimeLayerEngine(config)
         self.thesis_state_machine = ThesisStateMachine(config)
         self.watchlist_engine = MispricingWatchlistEngine(config)
         self.research_risk_engine = ResearchRiskTemplateEngine(config)
@@ -46,7 +50,7 @@ class ShortEurWorkflowEngine:
         self,
         research_snapshot: LSEGResearchSnapshot,
         execution_snapshot: IBKRExecutionSnapshot,
-        previous_state: ThesisState | None = None,
+        previous_state: EpisodeState | None = None,
         gate_approval: GateApproval | None = None,
         ticket_approval: TicketApproval | None = None,
         now: datetime | None = None,
@@ -72,50 +76,70 @@ class ShortEurWorkflowEngine:
             "Standardized research and execution snapshots with explicit basis handling.",
             market_context,
         )
+        if market_context.research_snapshot.override_log:
+            record(
+                "override_log",
+                "Recorded structured event bridge override entries applied in M0.",
+                {
+                    "entries": market_context.research_snapshot.override_log,
+                    "event_override": market_context.research_snapshot.event_override,
+                },
+            )
 
         event_driver_pack = self.event_driver.run(market_context)
         record(
-            "M1 Event Driver Pack",
+            "M1 Driver Pack",
             "Generated front-end, spread, curve, and vol driver pack.",
             event_driver_pack,
         )
 
-        thesis_snapshot = self.thesis_state_machine.run(
+        regime_decision: RegimeDecision = self.regime_layer.run(market_context, event_driver_pack)
+        record(
+            "M1.5 Regime Layer",
+            "Evaluated the research-layer short EUR macro regime without using realtime timing data.",
+            regime_decision,
+        )
+
+        episode_snapshot: EpisodeSnapshot = self.thesis_state_machine.run(
             market_context,
             event_driver_pack,
+            regime_decision,
             previous_state=previous_state,
         )
         record(
-            "M2 Thesis State Machine",
-            "Updated event-driven thesis state and expiry hint.",
-            thesis_snapshot,
+            "M2 Episode State Machine",
+            "Updated the current tradable episode under the active regime.",
+            episode_snapshot,
         )
 
         watchlist_item = self.watchlist_engine.run(
             market_context,
             event_driver_pack,
-            thesis_snapshot,
+            regime_decision,
+            episode_snapshot,
         )
         record(
             "M3 Mispricing & Watchlist Engine",
-            "Mapped aligned drivers and price divergence into watchlist status.",
+            "Mapped regime-aware and episode-aware driver alignment into a mispricing window watchlist.",
             watchlist_item,
         )
 
         research_risk_template = self.research_risk_engine.run(
             market_context,
             watchlist_item,
-            thesis_snapshot,
+            regime_decision,
+            episode_snapshot,
         )
         record(
             "M4 Research Risk Template",
-            "Prepared research-layer entry zone, invalidations, and validity window.",
+            "Prepared research-layer entry zone with regime, episode, and event invalidations.",
             research_risk_template,
         )
 
         gatekeeping_decision = self.gatekeeping_engine.run(
             market_context,
-            thesis_snapshot,
+            regime_decision,
+            episode_snapshot,
             watchlist_item,
             research_risk_template,
         )
@@ -130,7 +154,8 @@ class ShortEurWorkflowEngine:
                 status=WorkflowStatus.WAITING_GATE_APPROVAL,
                 market_context=market_context,
                 event_driver_pack=event_driver_pack,
-                thesis_snapshot=thesis_snapshot,
+                regime_decision=regime_decision,
+                episode_snapshot=episode_snapshot,
                 watchlist_item=watchlist_item,
                 research_risk_template=research_risk_template,
                 gatekeeping_decision=gatekeeping_decision,
@@ -147,7 +172,8 @@ class ShortEurWorkflowEngine:
                 status=WorkflowStatus.REJECTED,
                 market_context=market_context,
                 event_driver_pack=event_driver_pack,
-                thesis_snapshot=thesis_snapshot,
+                regime_decision=regime_decision,
+                episode_snapshot=episode_snapshot,
                 watchlist_item=watchlist_item,
                 research_risk_template=research_risk_template,
                 gatekeeping_decision=gatekeeping_decision,
@@ -167,7 +193,8 @@ class ShortEurWorkflowEngine:
                 status=WorkflowStatus.REJECTED,
                 market_context=market_context,
                 event_driver_pack=event_driver_pack,
-                thesis_snapshot=thesis_snapshot,
+                regime_decision=regime_decision,
+                episode_snapshot=episode_snapshot,
                 watchlist_item=watchlist_item,
                 research_risk_template=research_risk_template,
                 gatekeeping_decision=gatekeeping_decision,
@@ -181,7 +208,8 @@ class ShortEurWorkflowEngine:
         execution_risk_ticket: ExecutionRiskTicket
         execution_risk_ticket = self.execution_ticket_engine.run(
             market_context,
-            thesis_snapshot,
+            regime_decision,
+            episode_snapshot,
             gatekeeping_decision,
             approved_tier,
             research_risk_template,
@@ -197,7 +225,8 @@ class ShortEurWorkflowEngine:
                 status=WorkflowStatus.WAITING_TICKET_APPROVAL,
                 market_context=market_context,
                 event_driver_pack=event_driver_pack,
-                thesis_snapshot=thesis_snapshot,
+                regime_decision=regime_decision,
+                episode_snapshot=episode_snapshot,
                 watchlist_item=watchlist_item,
                 research_risk_template=research_risk_template,
                 gatekeeping_decision=gatekeeping_decision,
@@ -226,7 +255,8 @@ class ShortEurWorkflowEngine:
             status=status,
             market_context=market_context,
             event_driver_pack=event_driver_pack,
-            thesis_snapshot=thesis_snapshot,
+            regime_decision=regime_decision,
+            episode_snapshot=episode_snapshot,
             watchlist_item=watchlist_item,
             research_risk_template=research_risk_template,
             gatekeeping_decision=gatekeeping_decision,

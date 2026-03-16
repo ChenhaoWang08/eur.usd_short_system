@@ -1,262 +1,256 @@
 # INTERFACE_CONTRACTS — Short EUR 系统
 
-Status: `partial_contract_freeze_in_progress`
+Status: `ready_v1_5`
 
-## 1. 文档目的
+## 全局约定
 
-本文件定义 **Short EUR 系统** 的模块输入输出契约（Interface Contracts）。
-
-用途：
-
-- 作为工程实现的字段级边界
-- 作为 Codex 的实现约束
-- 作为模块验收与集成测试的基准
-- 防止不同模块对同一字段、同一对象、同一状态做出不一致解释
-
-本文件只定义：
-
-- 输入对象
-- 输出对象
-- 字段
-- 类型
-- 必填性
-- 默认值
-- 合法枚举
-- 约束
-- 阻断/降级条件
-
-本文件不解释策略优劣，不替代 SSOT。
-
-## 2. 全局约定
-
-### 2.1 时间格式
-
-- 所有时间戳统一使用 `ISO-8601 UTC`
-- 示例：`2026-03-15T08:30:00Z`
-
-### 2.2 缺失值
-
+- 时间统一使用 `ISO-8601 UTC`
 - 缺失值统一使用 `null`
-- 不允许用空字符串表示缺失数值
-- 不允许用 `0` 代替未知值
+- `EUR/USD` 统一解释为 `USD per EUR`
+- `signal_object != execution_object`
+- 来源标签允许值：`LSEG / IBKR / DERIVED / MANUAL_OVERRIDE`
+- freshness 允许值：`fresh / stale / missing / derived`
 
-### 2.3 价格语义
+## 通用对象
 
-- `EUR/USD` 价格统一解释为 **USD per EUR**
-- `EUR futures` 为执行对象，必须通过显式映射连接到研究对象
-- 不允许默认认为 `EUR/USD spot == EUR futures`
+### `DataProvenance`
 
-### 2.4 数据来源标签
+- `source_tag`
+- `timestamp`
+- `freshness_flag`
+
+### `ErrorState`
+
+- `error_code`
+- `error_message`
+- `degraded_mode`
+- `blocking`
+
+### `EventOverride`
+
+- 仅允许作为 live 模式下的事件桥接例外对象
+- 字段固定为：
+  - `enabled`
+  - `event_name`
+  - `event_time_utc`
+  - `hours_to_event`
+  - `event_bias`
+  - `source_type = manual_bridge`
+  - `reason_code`
+  - `entered_by`
+  - `entered_at`
+  - `expires_at`
+
+约束：
+
+- 只能补 `event_*` 字段，不允许补 market data
+- 必须结构化，不允许自由文本 thesis
+- 必须进入 `override_log`
+- 必须带 TTL，`expires_at` 过期后禁止继续生效
+
+补充说明：
+
+- `fair_value_estimate` 不属于 `EventOverride`
+- 当前 `fair_value_estimate` 仍作为研究层人工输入维护
+
+## 核心输入对象
+
+### `SignalSnapshot`
+
+- `signal_object = EURUSD_spot`
+- `signal_spot_eurusd`
+- `eur_ois_3m / eur_ois_1y / usd_ois_3m / usd_ois_1y`
+- `eu_2y / eu_10y / us_2y / us_10y`
+- `eurusd_realized_vol`
+- `eurusd_iv`
+- `event_calendar`
+- `provenance`
+- `error_state`
+
+约束：
+
+- `signal_spot_eurusd` 必填
+- OIS / curve 字段允许部分缺失，但不可全部缺失
+- `eurusd_iv` 在 `live` 模式下为必填研究层字段
+- `live` 模式下若 `eurusd_iv` 缺失，M0 必须输出 blocking 语义，不允许继续进入正常研究链路
+
+### `ExecutionSnapshot`
+
+- `execution_object = EUR_futures_front`
+- `exec_symbol_front`
+- `exec_bid / exec_ask / exec_last`
+- `front_expiry`
+- `days_to_expiry`
+- `signal_exec_basis`
+- `basis_deviation_flag`
+- `realtime_bars`
+- `provenance`
+- `error_state`
+
+约束：
+
+- `exec_symbol_front` 必填
+- `days_to_expiry` 缺失时不允许进入最终票据
+- `exec_last` 缺失时可观察，不可出票
+
+## 核心输出对象
+
+### `DriverPack`
+
+- `eur_ois_slope`
+- `usd_ois_slope`
+- `ois_slope_diff`
+- `eu_us_2y_spread`
+- `eu_us_10y_spread`
+- `eu_curve_slope`
+- `us_curve_slope`
+- `curve_confirmation_flag`
+- `iv_complacency_flag`
+- `front_end_policy_driver`
+- `curve_confirmation_driver`
+- `long_end_relative_growth_driver`
+- `volatility_complacency_driver`
+- `driver_snapshot_summary`
+- `driver_strength_score`
+- `provenance`
+- `error_state`
+
+约束：
+
+- `live` 模式下不得把 `eurusd_iv` 缺失当成正常 degraded driver 路径
+- `iv_complacency_flag` 不得在 live 缺失 IV 时继续按正常逻辑生成
+
+### `RegimeDecision`
+
+- `regime_state`
+- `regime_confidence`
+- `regime_version_id`
+- `regime_start_time`
+- `regime_half_life_hint`
+- `regime_break_conditions`
+- `regime_refresh_reason`
+- `regime_summary_auto`
+- `provenance`
+- `error_state`
 
 允许值：
 
-- `LSEG`
-- `IBKR`
-- `DERIVED`
-- `MANUAL_OVERRIDE`
+- `short_eur_favorable`
+- `neutral`
+- `short_eur_invalid`
 
-### 2.5 Freshness 标记
+约束：
+
+- `regime_state` 不等于可直接交易
+- `regime_break_conditions` 不得包含空字符串
+- `regime` 结果不得由 M5/M6 反向覆盖
+
+### `EpisodeState`
+
+- `episode_state`
+- `episode_status`
+- `dominant_driver`
+- `dominant_driver_confidence`
+- `next_catalyst`
+- `episode_version_id`
+- `episode_expiry_hint`
+- `state_transition_reason`
+- `state_transition_log`
+- `episode_parent_regime_id`
+- `episode_reseed_eligible`
+- `episode_reseed_reason`
+- `override_applied`
+- `provenance`
+- `error_state`
 
 允许值：
 
-- `fresh`
-- `stale`
-- `missing`
-- `derived`
+- `EPISODE_IDLE`
+- `EVENT_SHOCK`
+- `POLICY_REPRICING_START`
+- `MISPRICING_WINDOW`
+- `REPRICING_CONFIRMATION`
+- `EPISODE_EXHAUSTED`
+- `EPISODE_INVALIDATED`
 
-### 2.6 系统错误码
+约束：
 
-允许值至少包含：
+- 没有 `episode_expiry_hint` 的输出无效
+- `EPISODE_EXHAUSTED != regime invalid`
+- exhausted 后若 `episode_reseed_eligible=true`，允许后续创建新的 `episode_version_id`
 
-- `STALE_SIGNAL_DATA`
-- `MISSING_SIGNAL_DATA`
-- `MISSING_REALTIME_DATA`
-- `BASIS_UNAVAILABLE`
-- `THESIS_EXPIRED`
-- `INVALID_STATE_TRANSITION`
-- `MISPRICING_UNAVAILABLE`
-- `EVENT_TOO_CLOSE`
-- `CONTRACT_TOO_CLOSE_TO_EXPIRY`
-- `RISK_BUDGET_UNAVAILABLE`
-- `GATE_RED_BLOCK`
-- `TICKET_INVALID`
+### `WatchlistDecision`
 
-## 3. 通用对象
+- `fair_value_proxy`
+- `price_vs_signal_gap`
+- `mispricing_score`
+- `watchlist_status`
+- `watchlist_time_decay`
+- `regime_alignment_state`
+- `episode_alignment_state`
+- `window_generation_reason`
+- `window_decay_reason`
+- `window_reseed_flag`
 
-## 3.1 `DataProvenance`
+约束：
 
-### 作用
+- `watchlist_status=high_priority` 时必须同时给出 `window_generation_reason`
+- 低波动率只能增强，不得单独触发 `high_priority`
+- watchlist 关闭不等于 `regime_state=short_eur_invalid`
 
-记录字段或对象的来源与时效性。
+### `ResearchTicketDraft`
 
-### Schema
+- `research_entry_zone`
+- `research_invalidation`
+- `episode_invalidation`
+- `regime_invalidation`
+- `event_invalidation`
+- `research_soft_target`
+- `ticket_validity_window`
+- `research_rr_estimate`
 
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-| --- | --- | --- | --- | --- |
-| `source_tag` | enum | 是 | 无 | `LSEG / IBKR / DERIVED / MANUAL_OVERRIDE` |
-| `timestamp` | datetime | 是 | 无 | 生成或获取时间 |
-| `freshness_flag` | enum | 是 | 无 | `fresh / stale / missing / derived` |
+约束：
 
-### 约束
+- `live` 模式下不得因为 `eurusd_iv` 缺失而仅降级成 low-confidence draft
+- 若 live IV 缺失，研究层应在 M0 阻断，M4 不应继续生成正常草案
 
-- 所有模块输出对象必须包含 provenance 或 error_state
-- 由计算得到的对象，`source_tag` 应为 `DERIVED`
+### `GateDecision`
 
-## 3.2 `ErrorState`
+- `ta_signal`
+- `price_action_signal`
+- `overall_gate`
+- `suggested_tier`
+- `final_gate_note_auto`
+- `live_vs_research_deviation`
 
-### 作用
+约束：
 
-定义模块输出是否阻断下游流程。
+- M5 只能做 timing
+- M5 不得改写 `regime_state`
 
-### Schema
+### `ExecutionRiskTicket`
 
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-| --- | --- | --- | --- | --- |
-| `error_code` | string | null | 是 | null | 错误码 |
-| `error_message` | string | null | 是 | null | 可读说明 |
-| `degraded_mode` | boolean | 是 | false | 是否处于降级模式 |
-| `blocking` | boolean | 是 | false | 是否阻断下游 |
+- `execution_symbol`
+- `parent_regime_id`
+- `episode_version_id`
+- `entry_zone_final`
+- `hard_stop_final`
+- `soft_target_final`
+- `position_tier`
+- `price_invalidation`
+- `episode_invalidation`
+- `regime_invalidation`
+- `event_invalidation`
+- `time_stop`
+- `event_hold_rule`
+- `pre_event_reduce_rule`
+- `post_event_add_rule`
+- `contract_continuity_note`
+- `roll_attention_flag`
+- `reentry_allowed_after_exhaustion`
 
-### 约束
+约束：
 
-- `blocking=true` 时，下游模块必须停止或显式降级
-- `degraded_mode=true` 不等于 `blocking=true`
-
-# 4. 核心输入输出对象
-
-## 4.1 `SignalSnapshot`
-
-### 作用
-
-研究层标准化输入快照。
-
-由 M0 输出，供 M1/M2/M3/M4 使用。
-
-### Schema
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-| --- | --- | --- | --- | --- |
-| `signal_object` | string | 是 | `"EURUSD_spot"` | 固定研究对象 |
-| `signal_spot_eurusd` | float | 是 | 无 | EUR/USD 研究参考价 |
-| `eur_ois_3m` | float | null | 否 | null | 欧元区 3M OIS |
-| `eur_ois_1y` | float | null | 否 | null | 欧元区 1Y OIS |
-| `usd_ois_3m` | float | null | 否 | null | 美元 3M OIS |
-| `usd_ois_1y` | float | null | 否 | null | 美元 1Y OIS |
-| `eu_2y` | float | null | 否 | null | 欧元区 2Y 收益率 |
-| `eu_10y` | float | null | 否 | null | 欧元区 10Y 收益率 |
-| `us_2y` | float | null | 否 | null | 美国 2Y 收益率 |
-| `us_10y` | float | null | 否 | null | 美国 10Y 收益率 |
-| `eurusd_realized_vol` | float | null | 否 | null | 已实现波动率 |
-| `eurusd_iv` | float | null | 否 | null | 隐含波动率 |
-| `event_calendar` | object | null | 否 | null | 事件日历对象 |
-| `provenance` | object | 是 | 无 | `DataProvenance` |
-| `error_state` | object | 是 | 无 | `ErrorState` |
-
-### 约束
-
-- `signal_spot_eurusd` 缺失时，研究层整体不可用
-- OIS 与曲线字段允许部分缺失，但不可全部缺失
-- `signal_object` 必须固定，不允许自由填写
-
-## 4.2 `ExecutionSnapshot`
-
-### 作用
-
-执行层标准化输入快照。
-
-由 M0 输出，供 M5/M6 使用。
-
-### Schema
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-| --- | --- | --- | --- | --- |
-| `execution_object` | string | 是 | `"EUR_futures_front"` | 固定执行对象 |
-| `exec_symbol_front` | string | 是 | 无 | IBKR 前月合约标识 |
-| `exec_bid` | float | null | 否 | null | 买价 |
-| `exec_ask` | float | null | 否 | null | 卖价 |
-| `exec_last` | float | null | 否 | null | 最新价 |
-| `front_expiry` | date | null | 否 | null | 到期日 |
-| `days_to_expiry` | integer | null | 否 | null | 距到期天数 |
-| `signal_exec_basis` | float | null | 否 | null | 研究对象与执行对象映射差 |
-| `basis_deviation_flag` | boolean | 是 | false | 映射异常标记 |
-| `realtime_bars` | object | null | 否 | null | 实时或准实时 bars |
-| `provenance` | object | 是 | 无 | `DataProvenance` |
-| `error_state` | object | 是 | 无 | `ErrorState` |
-
-### 约束
-
-- M5/M6 运行时，`exec_symbol_front` 必须存在
-- `exec_last` 缺失时，可观察，不可出票
-- `days_to_expiry` 缺失时，不允许进入最终票据
-- `execution_object` 必须固定，不允许自由填写
-
-## 4.3 `DriverPack`
-
-### 作用
-
-M1 输出的事件驱动包。
-
-服务 thesis 生成，不直接输出交易信号。
-
-### Schema
-
-| 字段 | 类型 | 必填 | 默认值 |
-| --- | --- | --- | --- |
-| `eur_ois_slope` | float | null | 否 | null |
-| `usd_ois_slope` | float | null | 否 | null |
-| `ois_slope_diff` | float | null | 否 | null |
-| `eu_us_2y_spread` | float | null | 否 | null |
-| `eu_us_10y_spread` | float | null | 否 | null |
-| `eu_curve_slope` | float | null | 否 | null |
-| `us_curve_slope` | float | null | 否 | null |
-| `curve_confirmation_flag` | boolean | 是 | false |
-| `iv_complacency_flag` | boolean | 是 | false |
-| `front_end_policy_driver` | float | null | 否 | null |
-| `curve_confirmation_driver` | float | null | 否 | null |
-| `long_end_relative_growth_driver` | float | null | 否 | null |
-| `volatility_complacency_driver` | float | null | 否 | null |
-| `driver_snapshot_summary` | string | 是 | 无 |
-| `driver_strength_score` | float | null | 否 | null |
-| `provenance` | object | 是 | 无 |
-| `error_state` | object | 是 | 无 |
-
-### 约束
-
-- `driver_snapshot_summary` 必须始终输出，哪怕降级
-- `driver_strength_score` 不能替代文字摘要
-- `curve_confirmation_flag` 与 `iv_complacency_flag` 必须总是给出布尔值
-
-## 4.4 `ThesisState`
-
-### 作用
-
-M2 输出的事件状态机对象。
-
-### Schema
-
-| 字段 | 类型 | 必填 | 默认值 |
-| --- | --- | --- | --- |
-| `thesis_state` | enum | 是 | 无 |
-| `thesis_status` | enum | 是 | 无 |
-| `dominant_driver` | string | null | 否 | null |
-| `dominant_driver_confidence` | float | null | 否 | null |
-| `next_catalyst` | string | null | 否 | null |
-| `thesis_version_id` | string | 是 | 无 |
-| `thesis_expiry_hint` | datetime | 是 | 无 |
-| `state_transition_reason` | string | 是 | 无 |
-| `state_transition_log` | array | 是 | `[]` |
-| `override_applied` | boolean | 是 | false |
-| `provenance` | object | 是 | 无 |
-| `error_state` | object | 是 | 无 |
-
-### 当前已知约束
-
-- `thesis_version_id`、`thesis_expiry_hint`、`state_transition_reason` 必须始终存在
-- `override_applied=true` 时，必须同步生成结构化 `override_log`
-- `state_transition_log` 不能为空值对象；若无历史，输出空数组
-
-### 待补充
-
-- `thesis_state` 的合法枚举列表
-- `thesis_status` 的合法枚举列表
-- 4.5 之后对象的正式字段定义
+- `overall_gate=red` 时禁止出票
+- 到期过近时必须阻断
+- 不允许自动续票或自动 roll

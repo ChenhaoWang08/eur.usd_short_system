@@ -11,7 +11,8 @@ from typing import Any, TextIO
 class StructuredLogEvent:
     timestamp: datetime
     module_name: str
-    thesis_version_id: str | None
+    regime_version_id: str | None
+    episode_version_id: str | None
     source_tag: str
     event_type: str
     payload: dict[str, Any]
@@ -33,7 +34,8 @@ def build_log_event(
     event_type: str,
     payload: dict[str, Any],
     *,
-    thesis_version_id: str | None = None,
+    regime_version_id: str | None = None,
+    episode_version_id: str | None = None,
     error_code: str | None = None,
     degraded_mode: str | None = None,
     timestamp: datetime | None = None,
@@ -41,7 +43,8 @@ def build_log_event(
     return StructuredLogEvent(
         timestamp=timestamp or datetime.now(timezone.utc),
         module_name=module_name,
-        thesis_version_id=thesis_version_id,
+        regime_version_id=regime_version_id,
+        episode_version_id=episode_version_id,
         source_tag=source_tag,
         event_type=event_type,
         payload=payload,
