@@ -10,8 +10,11 @@ from .domain import (
     EpisodeStatus,
     EventDriverPack,
     IVState,
+    RatesRelativeFairValueOutput,
     RegimeDecision,
     RegimeState,
+    SetupQualificationContract,
+    TacticalFairValueProxy,
     WatchlistItem,
     WatchlistStatus,
 )
@@ -32,6 +35,7 @@ class MispricingWatchlistEngine:
         event_driver_pack: EventDriverPack,
         regime_decision: RegimeDecision,
         episode_snapshot: EpisodeSnapshot,
+        valuation_output: RatesRelativeFairValueOutput,
     ) -> WatchlistItem:
         research = context.research_snapshot
         if research.data_mode == "live" and research.eurusd_implied_vol_pct is None:
@@ -48,18 +52,28 @@ class MispricingWatchlistEngine:
                     "reason": "live IV missing at M3 boundary",
                 },
             )
-        fair_value_proxy = research.fair_value_estimate
+        tactical_fair_value_proxy = self._build_tactical_fair_value_proxy(context, valuation_output)
+        fair_value_proxy = (
+            research.eurusd_spot
+            if tactical_fair_value_proxy.proxy_value is None
+            else tactical_fair_value_proxy.proxy_value
+        )
         price_vs_signal_gap = research.eurusd_spot - fair_value_proxy
 
         regime_alignment_state = self._regime_alignment_state(regime_decision)
         episode_alignment_state = self._episode_alignment_state(event_driver_pack, episode_snapshot)
         divergence_state = self._divergence_state(price_vs_signal_gap)
+        proxy_available = tactical_fair_value_proxy.proxy_value is not None
         iv_state = self._iv_state(research, event_driver_pack)
-        mispricing_score = self._mispricing_score(
-            regime_alignment_state=regime_alignment_state,
-            episode_alignment_state=episode_alignment_state,
-            divergence_state=divergence_state,
-            iv_state=iv_state,
+        mispricing_score = (
+            0.0
+            if not proxy_available
+            else self._mispricing_score(
+                regime_alignment_state=regime_alignment_state,
+                episode_alignment_state=episode_alignment_state,
+                divergence_state=divergence_state,
+                iv_state=iv_state,
+            )
         )
         watchlist_status = self._watchlist_status(
             regime_decision=regime_decision,
@@ -68,6 +82,7 @@ class MispricingWatchlistEngine:
             episode_alignment_state=episode_alignment_state,
             divergence_state=divergence_state,
             iv_state=iv_state,
+            proxy_available=proxy_available,
         )
         watchlist_status, window_decay_reason = self._apply_decay_and_exit_rules(
             regime_decision=regime_decision,
@@ -94,17 +109,60 @@ class MispricingWatchlistEngine:
             watchlist_status=watchlist_status,
         )
         watchlist_note_auto = (
+            f"ValuationMode={tactical_fair_value_proxy.valuation_mode}; "
+            f"ValuationAvailability={tactical_fair_value_proxy.availability_status}; "
+            f"FallbackTriggered={str(tactical_fair_value_proxy.fallback_triggered).lower()}; "
+            f"MispricingState={valuation_output.mispricing_state}; "
+            f"MispricingZScore={valuation_output.mispricing_zscore if valuation_output.mispricing_zscore is not None else 'unavailable'}; "
             f"RegimeAlignment={regime_alignment_state.value}; "
             f"EpisodeAlignment={episode_alignment_state.value}; "
             f"Divergence={divergence_state.value}; IV={iv_state.value}; "
             f"Watchlist={watchlist_status.value}."
         )
+        setup_contract = self._build_setup_contract(
+            context=context,
+            regime_decision=regime_decision,
+            episode_snapshot=episode_snapshot,
+            watchlist_status=watchlist_status,
+            regime_alignment_state=regime_alignment_state,
+            episode_alignment_state=episode_alignment_state,
+            divergence_state=divergence_state,
+            tactical_fair_value_proxy=tactical_fair_value_proxy,
+            valuation_output=valuation_output,
+            entry_reference_zone_research=entry_reference_zone_research,
+            iv_state=iv_state,
+        )
+        watchlist_note_auto += (
+            f" SetupState={setup_contract.setup_state}; "
+            f"SetupTier={setup_contract.setup_tier}; "
+            f"ValuationAlignment={setup_contract.regime_valuation_alignment_state}."
+        )
 
         reasons = [
+            (
+                f"Tactical fair value proxy mode={tactical_fair_value_proxy.valuation_mode}; "
+                f"availability={tactical_fair_value_proxy.availability_status}; "
+                f"source={tactical_fair_value_proxy.source_reference}."
+            ),
             f"Fair value proxy={fair_value_proxy:.4f}; gap={price_vs_signal_gap:.4f}.",
+            (
+                f"mispricing_state={valuation_output.mispricing_state}; "
+                f"mispricing_zscore={valuation_output.mispricing_zscore if valuation_output.mispricing_zscore is not None else 'unavailable'}; "
+                f"model_version={valuation_output.model_version}."
+            ),
             f"Mispricing score={mispricing_score:.2f}.",
             watchlist_time_decay,
+            (
+                f"setup_state={setup_contract.setup_state}; "
+                f"setup_tier={setup_contract.setup_tier}; "
+                f"mispricing_significance={setup_contract.mispricing_significance}; "
+                f"valuation_alignment={setup_contract.regime_valuation_alignment_state}."
+            ),
         ]
+        if tactical_fair_value_proxy.fallback_triggered:
+            reasons.append("Legacy manual fair_value_estimate fallback was used to populate the tactical proxy.")
+        if tactical_fair_value_proxy.proxy_value is None:
+            reasons.append("Tactical fair value proxy unavailable; watchlist was forced off and mispricing score set to 0.00.")
         if window_generation_reason:
             reasons.append(f"window_generation_reason={window_generation_reason}")
         if window_decay_reason:
@@ -126,10 +184,113 @@ class MispricingWatchlistEngine:
             episode_alignment_state=episode_alignment_state,
             divergence_state=divergence_state,
             iv_state=iv_state,
+            tactical_fair_value_proxy=tactical_fair_value_proxy,
+            setup_contract=setup_contract,
             window_generation_reason=window_generation_reason,
             window_decay_reason=window_decay_reason,
             window_reseed_flag=window_reseed_flag,
             reasons=tuple(reasons),
+        )
+
+    def _build_setup_contract(
+        self,
+        *,
+        context: CanonicalMarketContext,
+        regime_decision: RegimeDecision,
+        episode_snapshot: EpisodeSnapshot,
+        watchlist_status: WatchlistStatus,
+        regime_alignment_state: AlignmentState,
+        episode_alignment_state: AlignmentState,
+        divergence_state: DivergenceState,
+        tactical_fair_value_proxy: TacticalFairValueProxy,
+        valuation_output: RatesRelativeFairValueOutput,
+        entry_reference_zone_research: dict[str, float] | None,
+        iv_state: IVState,
+    ) -> SetupQualificationContract:
+        mispricing_significance = self._mispricing_significance(valuation_output.mispricing_zscore)
+        (
+            regime_valuation_alignment_state,
+            alignment_reason,
+            alignment_blocker,
+            alignment_downgrade,
+        ) = self._regime_valuation_alignment(regime_decision, valuation_output)
+
+        qualification_blockers: list[str] = []
+        qualification_downgrades: list[str] = []
+
+        if tactical_fair_value_proxy.proxy_value is None:
+            qualification_blockers.append("valuation_unavailable")
+        if alignment_blocker is not None:
+            qualification_blockers.append(alignment_blocker)
+        if episode_snapshot.episode_state in {
+            EpisodeState.EPISODE_IDLE,
+            EpisodeState.EPISODE_INVALIDATED,
+            EpisodeState.EPISODE_EXHAUSTED,
+        }:
+            qualification_blockers.append("episode_not_progressible")
+        elif episode_alignment_state == AlignmentState.NOT_ALIGNED:
+            qualification_blockers.append("episode_not_aligned")
+
+        if alignment_downgrade is not None:
+            qualification_downgrades.append(alignment_downgrade)
+        if episode_alignment_state == AlignmentState.MIXED:
+            qualification_downgrades.append("episode_alignment_mixed")
+        if iv_state == IVState.NO_SUPPORT:
+            qualification_downgrades.append("iv_not_supportive")
+        if tactical_fair_value_proxy.fallback_triggered:
+            qualification_downgrades.append("valuation_fallback")
+        if context.basis_deviation_flag:
+            qualification_downgrades.append("basis_deviation_flag")
+        if divergence_state == DivergenceState.SMALL:
+            qualification_downgrades.append("mispricing_not_significant")
+
+        blockers = tuple(dict.fromkeys(qualification_blockers))
+        downgrades = tuple(dict.fromkeys(qualification_downgrades))
+
+        setup_state = self._setup_state(
+            watchlist_status=watchlist_status,
+            blockers=blockers,
+            entry_reference_zone_research=entry_reference_zone_research,
+            episode_snapshot=episode_snapshot,
+            regime_valuation_alignment_state=regime_valuation_alignment_state,
+        )
+        setup_tier = self._setup_tier(
+            setup_state=setup_state,
+            watchlist_status=watchlist_status,
+            mispricing_significance=mispricing_significance,
+        )
+        entry_readiness_state = self._entry_readiness_state(
+            setup_state=setup_state,
+            entry_reference_zone_research=entry_reference_zone_research,
+        )
+
+        return SetupQualificationContract(
+            contract_version="m3_setup.v1",
+            setup_state=setup_state,
+            watchlist_state=watchlist_status.value,
+            setup_tier=setup_tier,
+            qualification_reason=(
+                f"watchlist={watchlist_status.value}; "
+                f"alignment={regime_valuation_alignment_state}; "
+                f"entry_readiness={entry_readiness_state}"
+            ),
+            qualification_blockers=blockers,
+            qualification_downgrades=downgrades,
+            mispricing_significance=mispricing_significance,
+            valuation_alignment=regime_valuation_alignment_state,
+            entry_readiness_state=entry_readiness_state,
+            setup_regime_state=regime_decision.regime_state.value,
+            setup_regime_confidence=regime_decision.regime_confidence,
+            regime_valuation_alignment_state=regime_valuation_alignment_state,
+            alignment_reason=alignment_reason,
+            alignment_blocker=alignment_blocker,
+            alignment_downgrade=alignment_downgrade,
+            legacy_fields_retained=(
+                "watchlist_status",
+                "mispricing_score",
+                "entry_reference_zone_research",
+                "reasons",
+            ),
         )
 
     def _regime_alignment_state(self, regime_decision: RegimeDecision) -> AlignmentState:
@@ -232,7 +393,10 @@ class MispricingWatchlistEngine:
         episode_alignment_state: AlignmentState,
         divergence_state: DivergenceState,
         iv_state: IVState,
+        proxy_available: bool,
     ) -> WatchlistStatus:
+        if not proxy_available:
+            return WatchlistStatus.OFF
         if regime_decision.regime_state == RegimeState.SHORT_EUR_INVALID:
             return WatchlistStatus.OFF
         if episode_snapshot.episode_state in {EpisodeState.EPISODE_INVALIDATED, EpisodeState.EPISODE_IDLE}:
@@ -285,6 +449,186 @@ class MispricingWatchlistEngine:
         if divergence_state == DivergenceState.SMALL and watchlist_status == WatchlistStatus.ON:
             return WatchlistStatus.OFF, "divergence_compressed"
         return watchlist_status, None
+
+    def _build_tactical_fair_value_proxy(
+        self,
+        context: CanonicalMarketContext,
+        valuation_output: RatesRelativeFairValueOutput,
+    ) -> TacticalFairValueProxy:
+        research = context.research_snapshot
+        freshness_status = "stale" if context.research_stale else "fresh"
+        provenance = {
+            "research_source_tag": research.source_tag,
+            "research_data_mode": research.data_mode,
+            "research_as_of": research.as_of,
+            "research_fetch_log_present": research.fetch_log is not None,
+            "valuation_output_contract_version": valuation_output.contract_version,
+            "valuation_output_model_version": valuation_output.model_version,
+            "valuation_output_state": valuation_output.mispricing_state,
+            "m0_contract_version": None if context.m0_contract is None else context.m0_contract.contract_version,
+        }
+
+        if valuation_output.fair_value_estimate is None:
+            return TacticalFairValueProxy(
+                contract_version="m3.v1",
+                proxy_value=None,
+                valuation_mode="unavailable",
+                availability_status="unavailable",
+                freshness_status=freshness_status,
+                fallback_triggered=valuation_output.fallback_applied,
+                source_reference=valuation_output.source_reference,
+                derivation_note="No tactical fair value proxy could be derived from the valuation mainline.",
+                provenance={**provenance, **valuation_output.provenance},
+            )
+
+        if valuation_output.fallback_applied:
+            return TacticalFairValueProxy(
+                contract_version="m3.v1",
+                proxy_value=float(valuation_output.fair_value_estimate),
+                valuation_mode="legacy_manual_fallback",
+                availability_status="fallback",
+                freshness_status=freshness_status,
+                fallback_triggered=True,
+                source_reference=valuation_output.source_reference,
+                derivation_note=(
+                    "M3 tactical fair value proxy fell back to the compatibility valuation path because the Stage 2 mainline could not derive a clean estimate."
+                ),
+                provenance={
+                    **provenance,
+                    **valuation_output.provenance,
+                },
+            )
+
+        return TacticalFairValueProxy(
+            contract_version="m3.v1",
+            proxy_value=float(valuation_output.fair_value_estimate),
+            valuation_mode="rates_relative_mainline",
+            availability_status="derived",
+            freshness_status=freshness_status,
+            fallback_triggered=False,
+            source_reference="valuation_output.fair_value_estimate",
+            derivation_note=(
+                "M3 tactical fair value proxy uses the Stage 2 rates-relative fair value output on the canonical path."
+            ),
+            provenance={**provenance, **valuation_output.provenance},
+        )
+
+    @staticmethod
+    def _mispricing_significance(mispricing_zscore: float | None) -> str:
+        if mispricing_zscore is None:
+            return "unavailable"
+        absolute = abs(mispricing_zscore)
+        if absolute >= 2.0:
+            return "high"
+        if absolute >= 1.0:
+            return "medium"
+        if absolute > 0:
+            return "low"
+        return "none"
+
+    def _regime_valuation_alignment(
+        self,
+        regime_decision: RegimeDecision,
+        valuation_output: RatesRelativeFairValueOutput,
+    ) -> tuple[str, str, str | None, str | None]:
+        if valuation_output.fair_value_estimate is None or valuation_output.mispricing_state == "unavailable":
+            return (
+                "unavailable",
+                "Valuation output is unavailable, so setup alignment cannot be established.",
+                "valuation_unavailable",
+                None,
+            )
+        if regime_decision.regime_state == RegimeState.SHORT_EUR_INVALID:
+            return (
+                "blocked",
+                "Regime is invalid, so valuation cannot progress into a short EUR setup.",
+                "regime_invalid",
+                None,
+            )
+        if valuation_output.mispricing_state.startswith("rich"):
+            if regime_decision.regime_state == RegimeState.SHORT_EUR_FAVORABLE:
+                return (
+                    "aligned",
+                    "EUR is rich versus fair value while regime remains short-EUR favorable.",
+                    None,
+                    None,
+                )
+            return (
+                "degraded",
+                "EUR is rich versus fair value, but regime is neutral so setup is capped rather than blocked.",
+                None,
+                "neutral_regime_caps_setup",
+            )
+        if valuation_output.mispricing_state.startswith("cheap"):
+            return (
+                "conflicted",
+                "Valuation implies EUR is cheap, which conflicts with the short-EUR regime direction.",
+                "valuation_regime_conflict",
+                None,
+            )
+        return (
+            "degraded",
+            "Valuation is near fair, so the setup remains observational rather than directional.",
+            None,
+            "mispricing_not_significant",
+        )
+
+    def _setup_state(
+        self,
+        *,
+        watchlist_status: WatchlistStatus,
+        blockers: tuple[str, ...],
+        entry_reference_zone_research: dict[str, float] | None,
+        episode_snapshot: EpisodeSnapshot,
+        regime_valuation_alignment_state: str,
+    ) -> str:
+        if blockers:
+            return "blocked"
+        if watchlist_status == WatchlistStatus.OFF:
+            return "observation"
+        if watchlist_status == WatchlistStatus.ON:
+            return "watchlist"
+        if (
+            watchlist_status == WatchlistStatus.HIGH_PRIORITY
+            and entry_reference_zone_research is not None
+            and episode_snapshot.ticketable_state
+            and regime_valuation_alignment_state == "aligned"
+        ):
+            return "draftable"
+        if watchlist_status == WatchlistStatus.HIGH_PRIORITY:
+            return "qualified"
+        return "observation"
+
+    @staticmethod
+    def _setup_tier(
+        *,
+        setup_state: str,
+        watchlist_status: WatchlistStatus,
+        mispricing_significance: str,
+    ) -> str:
+        if setup_state in {"blocked", "observation"}:
+            return "none"
+        if setup_state == "draftable":
+            return "half" if mispricing_significance == "high" else "starter"
+        if watchlist_status == WatchlistStatus.HIGH_PRIORITY:
+            return "starter"
+        return "starter"
+
+    @staticmethod
+    def _entry_readiness_state(
+        *,
+        setup_state: str,
+        entry_reference_zone_research: dict[str, float] | None,
+    ) -> str:
+        if entry_reference_zone_research is None:
+            return "zone_missing"
+        if setup_state == "draftable":
+            return "draftable_ready"
+        if setup_state == "qualified":
+            return "zone_ready"
+        if setup_state == "watchlist":
+            return "watchlist_only"
+        return "not_ready"
 
     def _entry_reference_zone(
         self,

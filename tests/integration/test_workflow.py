@@ -4,8 +4,6 @@ from datetime import date, datetime, timezone
 
 from short_eur_system import (
     EpisodeState,
-    EventOverride,
-    EventOverrideReasonCode,
     GateApproval,
     GateApprovalAction,
     IBKRExecutionSnapshot,
@@ -36,9 +34,6 @@ def _sample_lseg() -> LSEGResearchSnapshot:
         us_10y_yield_bp=395.0,
         eurusd_realized_vol_pct=7.2,
         eurusd_implied_vol_pct=8.6,
-        event_name="ECB repricing after dovish CPI surprise",
-        hours_to_event=18.0,
-        event_bias=-0.75,
     )
 
 
@@ -164,58 +159,15 @@ def test_exhausted_episode_can_reseed_under_same_regime() -> None:
     assert result.watchlist_item.window_reseed_flag is True
 
 
-def test_event_override_is_written_into_override_log() -> None:
+def test_event_override_audit_is_removed_from_runtime_logs() -> None:
     engine = ShortEurWorkflowEngine(WorkflowConfig())
-    overridden_research = LSEGResearchSnapshot(
-        as_of=datetime(2026, 3, 15, 8, 0, tzinfo=timezone.utc),
-        eurusd_spot=1.0820,
-        fair_value_estimate=1.0685,
-        ecb_ois_3m_change_bp=-18.0,
-        fed_ois_3m_change_bp=4.0,
-        ecb_ois_1y_change_bp=-22.0,
-        fed_ois_1y_change_bp=2.0,
-        eu_2y_yield_bp=185.0,
-        us_2y_yield_bp=380.0,
-        eu_10y_yield_bp=220.0,
-        us_10y_yield_bp=395.0,
-        eurusd_realized_vol_pct=7.2,
-        eurusd_implied_vol_pct=8.6,
-        event_name="ECB bridge gap",
-        hours_to_event=8.0,
-        event_bias=-0.6,
-        event_override=EventOverride(
-            enabled=True,
-            event_name="ECB bridge gap",
-            event_time_utc=datetime(2026, 3, 15, 16, 0, tzinfo=timezone.utc),
-            hours_to_event=8.0,
-            event_bias=-0.6,
-            source_type="manual_bridge",
-            reason_code=EventOverrideReasonCode.LSEG_CALENDAR_GAP,
-            entered_by="ops_user",
-            entered_at=datetime(2026, 3, 15, 7, 55, tzinfo=timezone.utc),
-            expires_at=datetime(2026, 3, 15, 18, 0, tzinfo=timezone.utc),
-        ),
-        override_log=(
-            {
-                "module_name": "M0 Data Adapter Layer",
-                "override_field": "event_name",
-                "original_value": "Live market snapshot",
-                "new_value": "ECB bridge gap",
-                "reason_code": "LSEG_CALENDAR_GAP",
-                "timestamp": "2026-03-15T08:00:00+00:00",
-            },
-        ),
-    )
-
     result = engine.run(
-        research_snapshot=overridden_research,
+        research_snapshot=_sample_lseg(),
         execution_snapshot=_sample_ibkr(),
     )
 
     override_entries = [entry for entry in result.audit_trail if entry.module == "override_log"]
-    assert len(override_entries) == 1
-    assert override_entries[0].payload["entries"][0]["override_field"] == "event_name"
-    assert override_entries[0].payload["event_override"]["reason_code"] == "LSEG_CALENDAR_GAP"
+    assert override_entries == []
 
 
 def test_replay_mode_still_allows_missing_iv_for_regression() -> None:
@@ -234,9 +186,6 @@ def test_replay_mode_still_allows_missing_iv_for_regression() -> None:
         us_10y_yield_bp=395.0,
         eurusd_realized_vol_pct=7.2,
         eurusd_implied_vol_pct=None,
-        event_name="ECB repricing after dovish CPI surprise",
-        hours_to_event=18.0,
-        event_bias=-0.75,
         data_mode="replay",
     )
 

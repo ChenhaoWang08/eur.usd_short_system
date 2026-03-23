@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import math
 import statistics
-from typing import Any
 
 try:
     import lseg.data as ld
@@ -13,7 +12,7 @@ except ImportError:  # pragma: no cover - exercised by runtime environments with
 
 import pandas as pd
 
-from ..domain import EventOverride, LSEGResearchSnapshot
+from ..domain import LSEGResearchSnapshot
 from ..runtime_errors import WorkflowRuntimeError
 
 
@@ -79,7 +78,6 @@ class LsegWorkspaceAdapter:
 
     def fetch_research_snapshot(
         self,
-        event_override: EventOverride | None = None,
     ) -> LSEGResearchSnapshot:
         if ld is None:
             raise ImportError(
@@ -102,7 +100,6 @@ class LsegWorkspaceAdapter:
             ld.close_session()
 
         missing_fields: list[str] = []
-        override_log: list[dict[str, Any]] = []
         notes: list[str] = []
 
         spot_row = snapshot.loc[self.config.eurusd_ric]
@@ -132,39 +129,6 @@ class LsegWorkspaceAdapter:
             f"fair_value_estimate sourced from manual research input = {fair_value_estimate:.4f}."
         )
 
-        event_fields = {
-            "event_name": "Live market snapshot",
-            "hours_to_event": 999.0,
-            "event_bias": 0.0,
-        }
-        if event_override is None:
-            missing_fields.extend(["event_name", "hours_to_event", "event_bias"])
-            notes.append(
-                "Event metadata is using neutral live defaults because no event-calendar bridge is wired and no Event Override was provided."
-            )
-        else:
-            if event_override.expires_at <= fetch_started_at:
-                raise ValueError("Event Override expired before the live research snapshot was fetched.")
-            event_fields = {
-                "event_name": event_override.event_name,
-                "hours_to_event": event_override.hours_to_event,
-                "event_bias": event_override.event_bias,
-            }
-            notes.append(
-                f"Event metadata was bridged via Event Override reason_code={event_override.reason_code.value}."
-            )
-            override_log.extend(
-                self._build_event_override_log(
-                    event_override=event_override,
-                    original_event_fields={
-                        "event_name": "Live market snapshot",
-                        "hours_to_event": 999.0,
-                        "event_bias": 0.0,
-                    },
-                    applied_at=fetch_started_at,
-                )
-            )
-
         realized_vol = self._compute_realized_vol(spot_history)
         requested_fields = [
             "eurusd_spot",
@@ -178,9 +142,6 @@ class LsegWorkspaceAdapter:
             "fed_ois_1y_change_bp",
             "eurusd_realized_vol_pct",
             "eurusd_implied_vol_pct",
-            "event_name",
-            "hours_to_event",
-            "event_bias",
             "fair_value_estimate",
         ]
         returned_fields = [
@@ -197,8 +158,6 @@ class LsegWorkspaceAdapter:
             "eurusd_realized_vol_pct",
         ]
         returned_fields.append("eurusd_implied_vol_pct")
-        if event_override is not None:
-            returned_fields.extend(["event_name", "hours_to_event", "event_bias"])
 
         fetch_log = {
             "adapter_name": "LsegWorkspaceAdapter",
@@ -212,7 +171,6 @@ class LsegWorkspaceAdapter:
                 (datetime.now(timezone.utc) - fetch_started_at).total_seconds(),
             ),
             "mode": "live",
-            "event_override_applied": event_override is not None,
             "configured_eurusd_iv_ric": self.config.eurusd_iv_ric,
             "manual_inputs": {
                 "fair_value_estimate": fair_value_estimate,
@@ -234,15 +192,10 @@ class LsegWorkspaceAdapter:
             us_10y_yield_bp=us_10y_yield_bp,
             eurusd_realized_vol_pct=realized_vol,
             eurusd_implied_vol_pct=eurusd_iv,
-            event_name=str(event_fields["event_name"]),
-            hours_to_event=float(event_fields["hours_to_event"]),
-            event_bias=float(event_fields["event_bias"]),
             notes=tuple(notes),
             source_tag="LSEG",
             data_mode="live",
             fetch_log=fetch_log,
-            event_override=event_override,
-            override_log=tuple(override_log),
         )
 
     def _fetch_snapshot_table(self) -> pd.DataFrame:
@@ -403,33 +356,3 @@ class LsegWorkspaceAdapter:
         if live_value is not None:
             return live_value
         raise ValueError(f"{label} is unavailable from LSEG.")
-
-    def _build_event_override_log(
-        self,
-        *,
-        event_override: EventOverride,
-        original_event_fields: dict[str, Any],
-        applied_at: datetime,
-    ) -> list[dict[str, Any]]:
-        entries: list[dict[str, Any]] = []
-        updated_event_fields = {
-            "event_name": event_override.event_name,
-            "hours_to_event": event_override.hours_to_event,
-            "event_bias": event_override.event_bias,
-        }
-        for field_name, new_value in updated_event_fields.items():
-            entries.append(
-                {
-                    "module_name": "M0 Data Adapter Layer",
-                    "override_field": field_name,
-                    "original_value": original_event_fields[field_name],
-                    "new_value": new_value,
-                    "reason_code": event_override.reason_code.value,
-                    "source_type": event_override.source_type,
-                    "entered_by": event_override.entered_by,
-                    "entered_at": event_override.entered_at.isoformat(),
-                    "expires_at": event_override.expires_at.isoformat(),
-                    "timestamp": applied_at.isoformat(),
-                }
-            )
-        return entries

@@ -44,7 +44,7 @@ def test_cli_defaults_to_live_mode(monkeypatch) -> None:
 
 
 def test_replay_mode_requires_input_path() -> None:
-    args = argparse.Namespace(mode="replay", live=False, input=None, event_override=None)
+    args = argparse.Namespace(mode="replay", live=False, input=None)
 
     with pytest.raises(SystemExit, match="--mode replay requires --input."):
         _resolve_runtime_mode(args)
@@ -55,22 +55,9 @@ def test_live_mode_rejects_replay_payload_path() -> None:
         mode="live",
         live=False,
         input="examples/sample_payload.json",
-        event_override=None,
     )
 
     with pytest.raises(SystemExit, match="--input is only supported in --mode replay."):
-        _resolve_runtime_mode(args)
-
-
-def test_replay_mode_rejects_event_override() -> None:
-    args = argparse.Namespace(
-        mode="replay",
-        live=False,
-        input="examples/sample_payload.json",
-        event_override="examples/event_override.json",
-    )
-
-    with pytest.raises(SystemExit, match="--event-override is only supported in live mode."):
         _resolve_runtime_mode(args)
 
 

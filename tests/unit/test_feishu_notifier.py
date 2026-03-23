@@ -31,9 +31,6 @@ def _sample_lseg() -> LSEGResearchSnapshot:
         us_10y_yield_bp=395.0,
         eurusd_realized_vol_pct=7.2,
         eurusd_implied_vol_pct=8.6,
-        event_name="ECB repricing after dovish CPI surprise",
-        hours_to_event=18.0,
-        event_bias=-0.75,
     )
 
 

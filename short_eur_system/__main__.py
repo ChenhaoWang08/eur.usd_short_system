@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime
 import os
 from pathlib import Path
 import sys
@@ -10,8 +10,6 @@ import sys
 from .config import WorkflowConfig, load_config
 from .domain import (
     EpisodeState,
-    EventOverride,
-    EventOverrideReasonCode,
     GateApproval,
     GateApprovalAction,
     IBKRExecutionSnapshot,
@@ -21,7 +19,7 @@ from .domain import (
 )
 from .engine import ShortEurWorkflowEngine
 from .runtime_errors import WorkflowRuntimeError
-from .serialization import to_serializable
+from .serialization import to_operator_view, to_serializable
 from .structured_logging import build_log_event
 
 
@@ -32,18 +30,21 @@ _LEGACY_PREVIOUS_STATE_MAP = {
     "POLICY_OVERSHOOT": EpisodeState.EVENT_SHOCK,
 }
 _REPLAY_LOADER_NAME = "ReplayPayloadLoader"
-_EVENT_OVERRIDE_ALLOWED_FIELDS = {
-    "enabled",
-    "event_name",
-    "event_time_utc",
-    "hours_to_event",
-    "event_bias",
-    "source_type",
-    "reason_code",
-    "entered_by",
-    "entered_at",
-    "expires_at",
-}
+
+
+def _load_local_env_file(path: Path) -> None:
+    if not path.is_file():
+        return
+
+    for raw_line in path.read_text().splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if not key or key in os.environ:
+            continue
+        os.environ[key] = value.strip().strip("'").strip('"')
 
 
 def _parse_args() -> argparse.Namespace:
@@ -67,10 +68,6 @@ def _parse_args() -> argparse.Namespace:
         "--live",
         action="store_true",
         help=argparse.SUPPRESS,
-    )
-    parser.add_argument(
-        "--event-override",
-        help="Optional JSON file containing the single allowed live exception object: event_override.",
     )
     parser.add_argument(
         "--lseg-app-key",
@@ -154,93 +151,16 @@ def _parse_args() -> argparse.Namespace:
         choices=[action.value for action in TicketApprovalAction],
         help="Optional ticket approval action.",
     )
+    parser.add_argument(
+        "--no-metadata",
+        action="store_true",
+        help="Strip observability, provenance, and contract metadata from stdout JSON.",
+    )
     return parser.parse_args()
 
 
 def _load_payload_mapping(path: str | Path) -> dict[str, object]:
     return json.loads(Path(path).read_text())
-
-
-def _parse_iso_datetime_utc(raw: object, *, field_name: str) -> datetime:
-    parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
-    if parsed.tzinfo is None or parsed.utcoffset() != timezone.utc.utcoffset(parsed):
-        raise ValueError(f"{field_name} must be an ISO-8601 UTC timestamp.")
-    return parsed
-
-
-def _load_event_override(
-    path: str | Path | None,
-    *,
-    config: WorkflowConfig,
-    now: datetime | None = None,
-) -> EventOverride | None:
-    if path is None:
-        return None
-
-    payload = _load_payload_mapping(path)
-    if "event_override" in payload:
-        payload = payload["event_override"]
-    if not isinstance(payload, dict):
-        raise ValueError("Event Override file must contain a JSON object or an event_override object.")
-
-    unknown_fields = sorted(set(payload) - _EVENT_OVERRIDE_ALLOWED_FIELDS)
-    if unknown_fields:
-        raise ValueError(
-            "Event Override contains unsupported fields: "
-            + ", ".join(unknown_fields)
-            + ". Only event bridge fields are allowed."
-        )
-
-    if not bool(payload.get("enabled", False)):
-        return None
-
-    reference_now = now or datetime.now(timezone.utc)
-    event_time_utc = _parse_iso_datetime_utc(payload["event_time_utc"], field_name="event_time_utc")
-    entered_at = _parse_iso_datetime_utc(payload["entered_at"], field_name="entered_at")
-    expires_at = _parse_iso_datetime_utc(payload["expires_at"], field_name="expires_at")
-    event_name = str(payload["event_name"]).strip()
-    entered_by = str(payload["entered_by"]).strip()
-    hours_to_event = float(payload["hours_to_event"])
-    event_bias = float(payload["event_bias"])
-    source_type = str(payload["source_type"]).strip()
-
-    if not event_name:
-        raise ValueError("Event Override requires a non-empty event_name.")
-    if len(event_name) > config.event_override_name_max_length:
-        raise ValueError(
-            f"event_name is too long for audit-safe usage; max length is {config.event_override_name_max_length}."
-        )
-    if source_type != "manual_bridge":
-        raise ValueError("Event Override source_type must be manual_bridge.")
-    if not entered_by:
-        raise ValueError("Event Override requires entered_by.")
-    if expires_at <= reference_now:
-        raise ValueError("Event Override expired and cannot be applied.")
-    if expires_at <= entered_at:
-        raise ValueError("Event Override expires_at must be later than entered_at.")
-    if event_bias < config.event_override_min_bias or event_bias > config.event_override_max_bias:
-        raise ValueError(
-            f"event_bias must stay within [{config.event_override_min_bias}, {config.event_override_max_bias}]."
-        )
-
-    derived_hours_to_event = (event_time_utc - reference_now).total_seconds() / 3600.0
-    if abs(derived_hours_to_event - hours_to_event) > config.event_override_hours_tolerance:
-        raise ValueError(
-            "Event Override hours_to_event is inconsistent with event_time_utc beyond the allowed tolerance."
-        )
-
-    return EventOverride(
-        enabled=True,
-        event_name=event_name,
-        event_time_utc=event_time_utc,
-        hours_to_event=hours_to_event,
-        event_bias=event_bias,
-        source_type=source_type,
-        reason_code=EventOverrideReasonCode(str(payload["reason_code"])),
-        entered_by=entered_by,
-        entered_at=entered_at,
-        expires_at=expires_at,
-    )
 
 
 def _build_replay_fetch_log(
@@ -288,9 +208,6 @@ def _build_research_snapshot(
         eurusd_implied_vol_pct=(
             None if payload.get("eurusd_implied_vol_pct") is None else float(payload["eurusd_implied_vol_pct"])
         ),
-        event_name=str(payload["event_name"]),
-        hours_to_event=float(payload["hours_to_event"]),
-        event_bias=float(payload["event_bias"]),
         notes=tuple(payload.get("notes", [])),
         source_tag=source_tag,
         data_mode=data_mode,
@@ -350,7 +267,6 @@ def _load_live_payload(
     args: argparse.Namespace,
     *,
     workflow_config: WorkflowConfig,
-    event_override: EventOverride | None,
 ) -> tuple[LSEGResearchSnapshot, IBKRExecutionSnapshot]:
     if not args.lseg_app_key:
         raise ValueError("Live mode requires --lseg-app-key or the LSEG_APP_KEY environment variable.")
@@ -376,7 +292,7 @@ def _load_live_payload(
             usd_ois_1y_ric=args.fed_ois_1y_ric,
             eurusd_iv_ric=args.eurusd_iv_ric,
         ),
-    ).fetch_research_snapshot(event_override=event_override)
+    ).fetch_research_snapshot()
     execution_snapshot = IBKRTwsAdapter(
         IBKRTwsConfig(
             host=args.ibkr_host,
@@ -400,8 +316,6 @@ def _resolve_runtime_mode(args: argparse.Namespace) -> str:
         raise SystemExit("--mode replay requires --input.")
     if mode == "live" and args.input:
         raise SystemExit("--input is only supported in --mode replay.")
-    if mode == "replay" and args.event_override:
-        raise SystemExit("--event-override is only supported in live mode.")
     return mode
 
 
@@ -428,11 +342,11 @@ def _apply_live_ric_defaults(args: argparse.Namespace, config: WorkflowConfig) -
 
 def main() -> None:
     try:
+        _load_local_env_file(Path(".env.live"))
         args = _parse_args()
         runtime_mode = _resolve_runtime_mode(args)
         config = load_config(args.config)
         _apply_live_ric_defaults(args, config)
-        event_override = _load_event_override(args.event_override, config=config)
 
         previous_state = _parse_previous_state(args.previous_state)
         gate_approval = (
@@ -450,7 +364,6 @@ def main() -> None:
             research_snapshot, execution_snapshot = _load_live_payload(
                 args,
                 workflow_config=config,
-                event_override=event_override,
             )
         else:
             research_snapshot, execution_snapshot = _load_payload(args.input)
@@ -463,8 +376,10 @@ def main() -> None:
             gate_approval=gate_approval,
             ticket_approval=ticket_approval,
         )
-        print(json.dumps(to_serializable(result), indent=2))
+        output_payload = to_operator_view(result) if args.no_metadata else to_serializable(result)
+        print(json.dumps(output_payload, indent=2))
     except WorkflowRuntimeError as exc:
+        error_contract_payload = to_serializable(exc.error_contract_payload())
         event = build_log_event(
             module_name=exc.module_name,
             source_tag=exc.source_tag,
@@ -474,9 +389,11 @@ def main() -> None:
                 "blocking": exc.blocking,
                 "degraded_mode": exc.degraded_mode,
                 "reason": exc.error_message,
+                "error_contract": error_contract_payload,
             },
             error_code=exc.error_code,
             degraded_mode="blocking" if exc.blocking else "degraded",
+            error_contract=error_contract_payload,
         )
         print(event.to_json(), file=sys.stderr)
         raise SystemExit(1) from exc

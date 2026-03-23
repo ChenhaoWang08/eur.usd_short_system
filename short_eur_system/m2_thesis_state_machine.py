@@ -4,11 +4,13 @@ from datetime import timedelta
 
 from .config import WorkflowConfig
 from .domain import (
+    EpisodePermissionSurface,
     CanonicalMarketContext,
     EpisodeSnapshot,
     EpisodeState,
     EpisodeStatus,
     EventDriverPack,
+    RatesRelativeFairValueOutput,
     RegimeDecision,
     RegimeState,
 )
@@ -21,6 +23,17 @@ _STATE_SEQUENCE = [
     EpisodeState.MISPRICING_WINDOW,
     EpisodeState.REPRICING_CONFIRMATION,
 ]
+_ACTIVE_STATES = {
+    EpisodeState.EVENT_SHOCK,
+    EpisodeState.POLICY_REPRICING_START,
+    EpisodeState.MISPRICING_WINDOW,
+    EpisodeState.REPRICING_CONFIRMATION,
+}
+_TICKETABLE_STATES = {
+    EpisodeState.MISPRICING_WINDOW,
+    EpisodeState.REPRICING_CONFIRMATION,
+}
+_DRAFTABLE_STATES = _ACTIVE_STATES
 
 _ALLOWED_TRANSITIONS = {
     EpisodeState.EPISODE_IDLE: {
@@ -87,11 +100,16 @@ class EpisodeStateMachine:
         context: CanonicalMarketContext,
         event_driver_pack: EventDriverPack,
         regime_decision: RegimeDecision,
+        valuation_output: RatesRelativeFairValueOutput,
         previous_state: EpisodeState | None = None,
     ) -> EpisodeSnapshot:
         research = context.research_snapshot
         as_of = research.as_of
-        price_gap = research.eurusd_spot - research.fair_value_estimate
+        fair_value_estimate = self._canonical_valuation_reference(
+            context=context,
+            valuation_output=valuation_output,
+        )
+        price_gap = research.eurusd_spot - fair_value_estimate
         mispricing_large = price_gap >= self.config.mispricing_entry_threshold
         mispricing_medium = price_gap >= self.config.mispricing_exit_threshold
         driver_strength = event_driver_pack.driver_strength_score or 0.0
@@ -99,14 +117,13 @@ class EpisodeStateMachine:
 
         invalidation_evidence = (
             regime_decision.regime_state == RegimeState.SHORT_EUR_INVALID
-            or research.event_bias >= self.config.invalidation_event_bias_threshold
             or research.front_end_policy_impulse_bp > 0.0
         )
         exhaustion_evidence = (
             price_gap <= self.config.mispricing_exit_threshold
             and driver_strength < 0.70
         ) or (
-            not event_driver_pack.event_window_active and driver_strength < 0.45
+            driver_strength < 0.45
         )
         reseed_eligible = self._reseed_eligible(
             regime_decision=regime_decision,
@@ -125,16 +142,19 @@ class EpisodeStateMachine:
             mispricing_large=mispricing_large,
             mispricing_medium=mispricing_medium,
         )
-        state = self._apply_transition_rules(
+        state, transition_legal, transition_rule_applied = self._apply_transition_rules(
             inferred_state=inferred_state,
             previous_state=previous_state,
             reseed_eligible=reseed_eligible,
         )
         dominant_driver, dominant_driver_confidence = self._dominant_driver(event_driver_pack)
         episode_expiry_hint = as_of + timedelta(days=self._max_days_for_state(state))
+        downstream_permission = self._downstream_permission(state)
+        ticketable_state = downstream_permission.ticketable
         state_transition_reason = self._transition_reason(
             regime_decision=regime_decision,
             state=state,
+            inferred_state=inferred_state,
             driver_pack=event_driver_pack,
             price_gap=price_gap,
             invalidation_evidence=invalidation_evidence,
@@ -142,16 +162,29 @@ class EpisodeStateMachine:
             reseed_eligible=reseed_eligible,
             previous_state=previous_state,
             regime_favorable=regime_favorable,
+            transition_rule_applied=transition_rule_applied,
         )
         version_prefix = "reseed" if reseed_eligible and previous_state == EpisodeState.EPISODE_EXHAUSTED else "episode"
         episode_version_id = f"{as_of:%Y%m%dT%H%M%SZ}-{version_prefix}-{state.value.lower()}"
         transition_log = (
             {
+                "event_type": "episode_state_transition_log",
                 "recorded_at": as_of,
                 "previous_state": previous_state.value if previous_state else None,
+                "inferred_state": inferred_state.value,
                 "new_state": state.value,
                 "reason": state_transition_reason,
+                "transition_legal": transition_legal,
+                "transition_rule_applied": transition_rule_applied,
+                "reseed_eligible": reseed_eligible,
+                "ticketable_state": ticketable_state,
+                "downstream_permission": {
+                    "observable": downstream_permission.observable,
+                    "draftable": downstream_permission.draftable,
+                    "ticketable": downstream_permission.ticketable,
+                },
                 "episode_parent_regime_id": regime_decision.regime_version_id,
+                "reseed_event_type": "episode_reseed_log" if previous_state == EpisodeState.EPISODE_EXHAUSTED else None,
             },
         )
         reseed_reason = self._reseed_reason(
@@ -166,7 +199,6 @@ class EpisodeStateMachine:
             episode_status=_status_for_state(state),
             dominant_driver=dominant_driver,
             dominant_driver_confidence=dominant_driver_confidence,
-            next_catalyst=research.event_name,
             episode_version_id=episode_version_id,
             episode_expiry_hint=episode_expiry_hint,
             state_transition_reason=state_transition_reason,
@@ -176,6 +208,11 @@ class EpisodeStateMachine:
             episode_reseed_reason=reseed_reason,
             override_applied=False,
             previous_state=previous_state,
+            inferred_state=inferred_state,
+            transition_legal=transition_legal,
+            transition_rule_applied=transition_rule_applied,
+            downstream_permission=downstream_permission,
+            ticketable_state=ticketable_state,
         )
 
     def _infer_state(
@@ -213,8 +250,6 @@ class EpisodeStateMachine:
             return EpisodeState.MISPRICING_WINDOW
         if front_end_strong and (curve_confirm or long_end_support) and driver_strength >= 0.50:
             return EpisodeState.POLICY_REPRICING_START
-        if research.event_bias <= -0.30 and event_driver_pack.event_window_active:
-            return EpisodeState.EVENT_SHOCK
         return EpisodeState.EPISODE_IDLE
 
     def _apply_transition_rules(
@@ -223,28 +258,43 @@ class EpisodeStateMachine:
         inferred_state: EpisodeState,
         previous_state: EpisodeState | None,
         reseed_eligible: bool,
-    ) -> EpisodeState:
+    ) -> tuple[EpisodeState, bool, str]:
         if previous_state is None:
-            return inferred_state
+            return inferred_state, True, "initial_inference"
 
         if inferred_state == previous_state:
-            return inferred_state
-        if previous_state == EpisodeState.EPISODE_EXHAUSTED and reseed_eligible:
-            return inferred_state
+            return inferred_state, True, "self_hold"
+        if previous_state == EpisodeState.EPISODE_EXHAUSTED and inferred_state in _ACTIVE_STATES:
+            if reseed_eligible:
+                return inferred_state, True, "reseed_reopen"
+            return EpisodeState.EPISODE_EXHAUSTED, False, "blocked_exhausted_reseed_required"
+        if previous_state == EpisodeState.EPISODE_EXHAUSTED and inferred_state in {
+            EpisodeState.EPISODE_IDLE,
+            EpisodeState.EPISODE_INVALIDATED,
+        }:
+            return inferred_state, True, "allowed_terminal_transition"
         if previous_state == EpisodeState.EPISODE_INVALIDATED:
             if inferred_state in _ALLOWED_TRANSITIONS[previous_state]:
-                return inferred_state
-            return EpisodeState.EPISODE_INVALIDATED
+                return inferred_state, True, "allowed_transition"
+            return EpisodeState.EPISODE_INVALIDATED, False, "blocked_from_invalidated"
         if inferred_state in _ALLOWED_TRANSITIONS[previous_state]:
-            return inferred_state
+            return inferred_state, True, "allowed_transition"
 
         if previous_state in _STATE_SEQUENCE and inferred_state in _STATE_SEQUENCE:
             previous_index = _STATE_SEQUENCE.index(previous_state)
             inferred_index = _STATE_SEQUENCE.index(inferred_state)
             if inferred_index > previous_index:
-                return _STATE_SEQUENCE[previous_index + 1]
-            return previous_state
-        return inferred_state
+                return _STATE_SEQUENCE[previous_index + 1], True, "sequenced_progression_cap"
+            return previous_state, False, "blocked_backward_transition"
+        return inferred_state, True, "fallback_transition"
+
+    @staticmethod
+    def _downstream_permission(state: EpisodeState) -> EpisodePermissionSurface:
+        return EpisodePermissionSurface(
+            observable=True,
+            draftable=state in _DRAFTABLE_STATES,
+            ticketable=state in _TICKETABLE_STATES,
+        )
 
     def _dominant_driver(self, event_driver_pack: EventDriverPack) -> tuple[str | None, float | None]:
         driver_map = {
@@ -311,6 +361,7 @@ class EpisodeStateMachine:
         *,
         regime_decision: RegimeDecision,
         state: EpisodeState,
+        inferred_state: EpisodeState,
         driver_pack: EventDriverPack,
         price_gap: float,
         invalidation_evidence: bool,
@@ -318,11 +369,25 @@ class EpisodeStateMachine:
         reseed_eligible: bool,
         previous_state: EpisodeState | None,
         regime_favorable: bool,
+        transition_rule_applied: str,
     ) -> str:
+        if transition_rule_applied == "blocked_exhausted_reseed_required":
+            return (
+                "Attempted exhausted-to-active revival was blocked because explicit reseed conditions "
+                f"were not met. inferred_state={inferred_state.value}."
+            )
+        if transition_rule_applied == "blocked_backward_transition":
+            return (
+                "Episode state could not move backward to an earlier stage, so the previous state was retained."
+            )
+        if transition_rule_applied == "sequenced_progression_cap":
+            return (
+                "State progression was capped to the next legal episode stage instead of skipping ahead."
+            )
         if state == EpisodeState.EPISODE_INVALIDATED:
             if regime_decision.regime_state == RegimeState.SHORT_EUR_INVALID:
                 return "The higher-level short EUR regime is invalid, so the current episode must be invalidated."
-            return "Front-end repricing or event interpretation reversed against the current short EUR episode."
+            return "Front-end repricing evidence reversed against the current short EUR episode."
         if state == EpisodeState.EPISODE_EXHAUSTED:
             if exhaustion_evidence:
                 return "The current mispricing window has largely closed, so the active episode is exhausted."
@@ -349,6 +414,19 @@ class EpisodeStateMachine:
         if invalidation_evidence:
             return "The episode was invalidated."
         return driver_pack.driver_snapshot_summary
+
+    @staticmethod
+    def _canonical_valuation_reference(
+        *,
+        context: CanonicalMarketContext,
+        valuation_output: RatesRelativeFairValueOutput,
+    ) -> float:
+        if (
+            valuation_output.availability_status == "derived"
+            and valuation_output.fair_value_estimate is not None
+        ):
+            return float(valuation_output.fair_value_estimate)
+        return context.research_snapshot.eurusd_spot
 
 
 ThesisStateMachine = EpisodeStateMachine

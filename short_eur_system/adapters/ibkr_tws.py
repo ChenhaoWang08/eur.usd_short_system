@@ -60,6 +60,13 @@ class IBKRTwsConfig:
     bar_size: str = "1 min"
 
 
+@dataclass(frozen=True)
+class _ResolvedContractSelection:
+    selected: ContractDetails
+    ordered_candidates: tuple[ContractDetails, ...]
+    selection_mode: str
+
+
 class _IBKRSyncApp(EWrapper, EClient):
     def __init__(self) -> None:
         EClient.__init__(self, self)
@@ -136,8 +143,8 @@ class IBKRTwsAdapter:
             raise TimeoutError("IBKR API handshake completed, but TWS never acknowledged the session.")
 
         try:
-            contract_details = self._resolve_contract_details(app)
-            contract = contract_details.contract
+            contract_selection = self._resolve_contract_details(app)
+            contract = contract_selection.selected.contract
             quote = self._fetch_quote_snapshot(app, contract)
             bars = self._fetch_historical_bars(app, contract)
         finally:
@@ -151,28 +158,67 @@ class IBKRTwsAdapter:
         bid = quote.get("BID")
         ask = quote.get("ASK")
         last = quote.get("LAST") or quote.get("DELAYED_LAST")
+        live_quote_available = any(value is not None for value in (bid, ask, last))
+        bid_ask_snapshot_available = bid is not None and ask is not None
         quote_fallback_used = False
+        fallback_reason = None
+        quote_fallback_type = "none"
+        execution_price_reference = "bid_ask_mid"
+        quote_reference_type = "live_bid_ask"
+        quote_quality_status = "live"
 
         if bid is None and ask is None and last is None:
             quote_fallback_used = True
             last = latest_bar.close
             bid = latest_bar.close
             ask = latest_bar.close
+            fallback_reason = "bid_ask_last_missing"
+            quote_fallback_type = "historical_bar_close"
+            execution_price_reference = "historical_bar_close"
+            quote_reference_type = "historical_bar_close"
+            quote_quality_status = "fallback_bar_close"
         elif bid is None and ask is not None:
             quote_fallback_used = True
             bid = last if last is not None else ask
+            fallback_reason = "bid_missing"
+            quote_fallback_type = "partial_live_quote"
+            execution_price_reference = "synthetic_from_partial_live_quote"
+            quote_reference_type = "partial_live_quote"
+            quote_quality_status = "partial_live_quote"
         elif ask is None and bid is not None:
             quote_fallback_used = True
             ask = last if last is not None else bid
+            fallback_reason = "ask_missing"
+            quote_fallback_type = "partial_live_quote"
+            execution_price_reference = "synthetic_from_partial_live_quote"
+            quote_reference_type = "partial_live_quote"
+            quote_quality_status = "partial_live_quote"
         elif bid is None and ask is None and last is not None:
             quote_fallback_used = True
             bid = last
             ask = last
+            fallback_reason = "bid_ask_missing_last_only"
+            quote_fallback_type = "live_last_only"
+            execution_price_reference = "last_trade"
+            quote_reference_type = "live_last_only"
+            quote_quality_status = "last_only"
         if last is None and bid is not None and ask is not None:
             last = (bid + ask) / 2
+            if quote_reference_type == "live_bid_ask":
+                execution_price_reference = "bid_ask_mid"
+                quote_quality_status = "live_bid_ask_midpoint"
 
         expiry = _parse_expiry(contract.lastTradeDateOrContractMonth)
         as_of = datetime.now(timezone.utc)
+        candidate_contracts = tuple(
+            {
+                "local_symbol": detail.contract.localSymbol or detail.contract.symbol,
+                "symbol": detail.contract.symbol,
+                "expiry": _parse_expiry(detail.contract.lastTradeDateOrContractMonth),
+                "last_trade_date_or_contract_month": detail.contract.lastTradeDateOrContractMonth,
+            }
+            for detail in contract_selection.ordered_candidates
+        )
         notes = [
             f"Live execution snapshot from TWS {self.config.host}:{self.config.port}.",
             f"Resolved front contract = {contract.localSymbol or contract.symbol}.",
@@ -180,7 +226,8 @@ class IBKRTwsAdapter:
         missing_fields: list[str] = []
         if quote_fallback_used:
             notes.append(
-                "IBKR quote feed did not provide a usable bid/ask snapshot in time; execution prices fell back to the latest historical bar close."
+                "IBKR quote fallback was applied."
+                f" type={quote_fallback_type}; reason={fallback_reason}; reference={execution_price_reference}."
             )
             missing_fields.extend(["bid", "ask", "last"])
 
@@ -219,6 +266,24 @@ class IBKRTwsAdapter:
             "mode": "live",
             "ibkr_host": self.config.host,
             "ibkr_port": self.config.port,
+            "candidate_contracts": [
+                {
+                    "local_symbol": item["local_symbol"],
+                    "symbol": item["symbol"],
+                    "expiry": item["expiry"].isoformat(),
+                    "last_trade_date_or_contract_month": item["last_trade_date_or_contract_month"],
+                }
+                for item in candidate_contracts
+            ],
+            "contract_selection_mode": contract_selection.selection_mode,
+            "live_quote_available": live_quote_available,
+            "bid_ask_snapshot_available": bid_ask_snapshot_available,
+            "quote_reference_type": quote_reference_type,
+            "quote_quality_status": quote_quality_status,
+            "fallback_applied": quote_fallback_used,
+            "fallback_reason": fallback_reason,
+            "quote_fallback_type": quote_fallback_type,
+            "execution_price_reference": execution_price_reference,
         }
         return IBKRExecutionSnapshot(
             as_of=as_of,
@@ -233,13 +298,24 @@ class IBKRTwsAdapter:
             bar_low=latest_bar.low,
             bar_close=latest_bar.close,
             session_vwap=vwap,
+            candidate_contracts=candidate_contracts,
+            contract_selection_mode=contract_selection.selection_mode,
+            selected_contract=contract.localSymbol or contract.symbol,
+            selected_contract_expiry=expiry,
+            live_quote_available=live_quote_available,
+            bid_ask_snapshot_available=bid_ask_snapshot_available,
+            quote_reference_type=quote_reference_type,
+            quote_quality_status=quote_quality_status,
+            fallback_applied=quote_fallback_used,
+            fallback_reason=fallback_reason,
+            execution_price_reference=execution_price_reference,
             notes=tuple(notes),
             source_tag="IBKR",
             data_mode="live",
             fetch_log=fetch_log,
         )
 
-    def _resolve_contract_details(self, app: _IBKRSyncApp) -> ContractDetails:
+    def _resolve_contract_details(self, app: _IBKRSyncApp) -> _ResolvedContractSelection:
         request_id = app.next_request_id()
         app.contract_detail_events[request_id] = Event()
         query = Contract()
@@ -258,18 +334,32 @@ class IBKRTwsAdapter:
         if not details:
             raise ValueError("IBKR returned no contract details for the configured futures symbol.")
 
+        ordered = tuple(
+            sorted(
+                details,
+                key=lambda detail: _parse_expiry(detail.contract.lastTradeDateOrContractMonth),
+            )
+        )
         if self.config.contract_month:
-            return details[0]
+            return _ResolvedContractSelection(
+                selected=details[0],
+                ordered_candidates=ordered,
+                selection_mode="explicit_contract_month",
+            )
 
         today = datetime.now(timezone.utc).date()
-        ordered = sorted(
-            details,
-            key=lambda detail: _parse_expiry(detail.contract.lastTradeDateOrContractMonth),
-        )
         for detail in ordered:
             if _parse_expiry(detail.contract.lastTradeDateOrContractMonth) >= today:
-                return detail
-        return ordered[0]
+                return _ResolvedContractSelection(
+                    selected=detail,
+                    ordered_candidates=ordered,
+                    selection_mode="expiry_ascending_first_non_expired",
+                )
+        return _ResolvedContractSelection(
+            selected=ordered[0],
+            ordered_candidates=ordered,
+            selection_mode="expiry_ascending_fallback_oldest",
+        )
 
     def _fetch_quote_snapshot(self, app: _IBKRSyncApp, contract: Contract) -> dict[str, float]:
         request_id = app.next_request_id()

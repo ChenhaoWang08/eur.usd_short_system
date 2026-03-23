@@ -11,6 +11,18 @@ Status: `ready_v1_5`
 - 来源标签允许值：`LSEG / IBKR / DERIVED / MANUAL_OVERRIDE`
 - freshness 允许值：`fresh / stale / missing / derived`
 
+## runtime naming mapping
+
+- 文档旧名 `SignalSnapshot` -> runtime `LSEGResearchSnapshot`
+- 文档旧名 `ExecutionSnapshot` -> runtime `IBKRExecutionSnapshot`
+- 文档旧名 `DriverPack` -> runtime `EventDriverPack`
+- 文档旧名 `EpisodeState` 输出对象 -> runtime `EpisodeSnapshot`
+- 文档旧名 `WatchlistDecision` -> runtime `WatchlistItem`
+- 文档旧名 `ResearchTicketDraft` -> runtime `ResearchRiskTemplate`
+- 文档旧名 `GateDecision` -> runtime `GatekeepingDecision`
+
+以上旧名若继续出现在文档或测试里，只表示 compatibility naming，不表示 canonical owner。
+
 ## 通用对象
 
 ### `DataProvenance`
@@ -51,7 +63,7 @@ Status: `ready_v1_5`
 补充说明：
 
 - `fair_value_estimate` 不属于 `EventOverride`
-- 当前 `fair_value_estimate` 仍作为研究层人工输入维护
+- `fair_value_estimate` 若保留，只能作为 compatibility fallback，不是默认 production path
 
 ## 核心输入对象
 
@@ -95,7 +107,23 @@ Status: `ready_v1_5`
 
 ## 核心输出对象
 
-### `DriverPack`
+### `CanonicalMarketContext`
+
+- canonical module owner: `M0`
+- canonical surface: `m0_contract`
+- retained compatibility surfaces:
+  - `signal_exec_basis`
+  - `basis_deviation_flag`
+  - `research_stale`
+  - `execution_stale`
+  - `snapshot_assembly_log`
+
+约束：
+
+- `m0_contract` 是 market context boundary 的 canonical truth
+- compatibility fields 可继续被下游读取，但不得替代 `m0_contract` owner 语义
+
+### `DriverPack / EventDriverPack`
 
 - `eur_ois_slope`
 - `usd_ois_slope`
@@ -112,13 +140,17 @@ Status: `ready_v1_5`
 - `volatility_complacency_driver`
 - `driver_snapshot_summary`
 - `driver_strength_score`
-- `provenance`
-- `error_state`
+- canonical surface: `evidence_contract`
+- compatibility helper fields:
+  - `front_end_alignment`
+  - `curve_confirmation`
+  - `euro_bearish_score`
 
 约束：
 
 - `live` 模式下不得把 `eurusd_iv` 缺失当成正常 degraded driver 路径
 - `iv_complacency_flag` 不得在 live 缺失 IV 时继续按正常逻辑生成
+- `driver_strength_score` 不得被当成 regime / episode owner
 
 ### `RegimeDecision`
 
@@ -130,8 +162,11 @@ Status: `ready_v1_5`
 - `regime_break_conditions`
 - `regime_refresh_reason`
 - `regime_summary_auto`
-- `provenance`
-- `error_state`
+- canonical surface: `decision_contract`
+- compatibility presentation fields:
+  - `regime_refresh_reason`
+  - `regime_summary_auto`
+  - `regime_change_log`
 
 允许值：
 
@@ -145,7 +180,7 @@ Status: `ready_v1_5`
 - `regime_break_conditions` 不得包含空字符串
 - `regime` 结果不得由 M5/M6 反向覆盖
 
-### `EpisodeState`
+### `EpisodeState / EpisodeSnapshot`
 
 - `episode_state`
 - `episode_status`
@@ -160,8 +195,13 @@ Status: `ready_v1_5`
 - `episode_reseed_eligible`
 - `episode_reseed_reason`
 - `override_applied`
-- `provenance`
-- `error_state`
+- `transition_legal`
+- `transition_rule_applied`
+- `downstream_permission`
+- `ticketable_state`
+- compatibility alias surface:
+  - `ThesisState`
+  - `ThesisSnapshot`
 
 允许值：
 
@@ -179,8 +219,9 @@ Status: `ready_v1_5`
 - `EPISODE_EXHAUSTED != regime invalid`
 - exhausted 后若 `episode_reseed_eligible=true`，允许后续创建新的 `episode_version_id`
 
-### `WatchlistDecision`
+### `WatchlistDecision / WatchlistItem`
 
+- `tactical_fair_value_proxy`
 - `fair_value_proxy`
 - `price_vs_signal_gap`
 - `mispricing_score`
@@ -194,12 +235,16 @@ Status: `ready_v1_5`
 
 约束：
 
+- canonical valuation input 必须是 `tactical_fair_value_proxy`
+- `tactical_fair_value_proxy` 必须显式区分 `derived / fallback / unavailable`
 - `watchlist_status=high_priority` 时必须同时给出 `window_generation_reason`
 - 低波动率只能增强，不得单独触发 `high_priority`
 - watchlist 关闭不等于 `regime_state=short_eur_invalid`
+- `fair_value_proxy` 若保留，只能作为 compatibility surface
 
-### `ResearchTicketDraft`
+### `ResearchTicketDraft / ResearchRiskTemplate`
 
+- `execution_reference_zone`
 - `research_entry_zone`
 - `research_invalidation`
 - `episode_invalidation`
@@ -211,10 +256,13 @@ Status: `ready_v1_5`
 
 约束：
 
+- canonical execution-reference surface 必须是 `execution_reference_zone`
+- `execution_reference_zone` 必须显式区分 `derived / compatibility_mapped / missing / blocked`
 - `live` 模式下不得因为 `eurusd_iv` 缺失而仅降级成 low-confidence draft
 - 若 live IV 缺失，研究层应在 M0 阻断，M4 不应继续生成正常草案
+- `research_entry_zone` 若保留，只能作为 compatibility mapping
 
-### `GateDecision`
+### `GateDecision / GatekeepingDecision`
 
 - `ta_signal`
 - `price_action_signal`
@@ -222,11 +270,17 @@ Status: `ready_v1_5`
 - `suggested_tier`
 - `final_gate_note_auto`
 - `live_vs_research_deviation`
+- canonical surface: `decision_contract`
+- compatibility retained fields:
+  - `gate_downgrade_rule_result`
+  - `event_proximity_rule_result`
+  - `reasons`
 
 约束：
 
 - M5 只能做 timing
 - M5 不得改写 `regime_state`
+- blocker reasons 与 downgrade reasons 必须在 canonical contract 中分离
 
 ### `ExecutionRiskTicket`
 
@@ -248,9 +302,33 @@ Status: `ready_v1_5`
 - `contract_continuity_note`
 - `roll_attention_flag`
 - `reentry_allowed_after_exhaustion`
+- canonical surface: `admission_contract`
 
 约束：
 
 - `overall_gate=red` 时禁止出票
 - 到期过近时必须阻断
 - 不允许自动续票或自动 roll
+- `pending_approval` 若出现，必须是 formalized admission outcome
+- `execution_risk_ticket = null` 时不得推导 ticket-related approval legality
+
+### `WorkflowResult / WorkflowBindingContract`
+
+- canonical owner: workflow approval-state legality
+- canonical surface: `workflow_contract`
+- canonical states:
+  - `waiting_gate_approval`
+  - `waiting_ticket_approval`
+  - `ready_for_execution`
+  - `rejected`
+- retained compatibility surfaces:
+  - `status`
+  - `gate_approval`
+  - `ticket_approval`
+  - `execution_risk_ticket.status`
+
+约束：
+
+- `gate_approval` 只能在 `waiting_gate_approval` 合法
+- `ticket_approval` 只能在 `waiting_ticket_approval` 合法
+- illegal action attempts 必须显式可见，不得静默容忍

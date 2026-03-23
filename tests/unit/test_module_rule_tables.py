@@ -20,6 +20,7 @@ from short_eur_system.m3_mispricing_watchlist import MispricingWatchlistEngine
 from short_eur_system.m4_research_risk_template import ResearchRiskTemplateEngine
 from short_eur_system.m5_final_gatekeeping import FinalGatekeepingEngine
 from short_eur_system.m6_execution_risk_ticket import ExecutionRiskTicketEngine
+from short_eur_system.rates_relative_fair_value import RatesRelativeFairValueEngine
 
 
 def _sample_lseg() -> LSEGResearchSnapshot:
@@ -37,9 +38,6 @@ def _sample_lseg() -> LSEGResearchSnapshot:
         us_10y_yield_bp=395.0,
         eurusd_realized_vol_pct=7.2,
         eurusd_implied_vol_pct=8.6,
-        event_name="ECB repricing after dovish CPI surprise",
-        hours_to_event=18.0,
-        event_bias=-0.75,
     )
 
 
@@ -63,24 +61,26 @@ def _sample_ibkr() -> IBKRExecutionSnapshot:
 def _build_chain():
     config = WorkflowConfig()
     context = DataAdapterLayer(config).run(_sample_lseg(), _sample_ibkr())
+    valuation_output = RatesRelativeFairValueEngine(config).run(context)
     driver_pack = EventDriverPackEngine(config).run(context)
-    regime = RegimeLayerEngine(config).run(context, driver_pack)
-    return config, context, driver_pack, regime
+    regime = RegimeLayerEngine(config).run(context, driver_pack, valuation_output)
+    return config, context, valuation_output, driver_pack, regime
 
 
 def test_m1_5_marks_positive_case_as_favorable_regime() -> None:
-    _, _, _, regime = _build_chain()
+    _, _, _, _, regime = _build_chain()
 
     assert regime.regime_state == RegimeState.SHORT_EUR_FAVORABLE
     assert regime.regime_confidence is not None
 
 
 def test_m2_transitions_positive_case_into_mispricing_window() -> None:
-    config, context, driver_pack, regime = _build_chain()
+    config, context, valuation_output, driver_pack, regime = _build_chain()
     episode = EpisodeStateMachine(config).run(
         context,
         driver_pack,
         regime,
+        valuation_output,
         previous_state=EpisodeState.POLICY_REPRICING_START,
     )
 
@@ -90,9 +90,9 @@ def test_m2_transitions_positive_case_into_mispricing_window() -> None:
 
 
 def test_m3_rule_table_marks_positive_case_high_priority() -> None:
-    config, context, driver_pack, regime = _build_chain()
-    episode = EpisodeStateMachine(config).run(context, driver_pack, regime)
-    watchlist = MispricingWatchlistEngine(config).run(context, driver_pack, regime, episode)
+    config, context, valuation_output, driver_pack, regime = _build_chain()
+    episode = EpisodeStateMachine(config).run(context, driver_pack, regime, valuation_output)
+    watchlist = MispricingWatchlistEngine(config).run(context, driver_pack, regime, episode, valuation_output)
 
     assert watchlist.watchlist_status == WatchlistStatus.HIGH_PRIORITY
     assert watchlist.regime_alignment_state.value == "aligned"
@@ -101,37 +101,37 @@ def test_m3_rule_table_marks_positive_case_high_priority() -> None:
 
 
 def test_m2_and_m3_support_episode_reseed_under_same_regime() -> None:
-    config, context, driver_pack, regime = _build_chain()
+    config, context, valuation_output, driver_pack, regime = _build_chain()
     episode = EpisodeStateMachine(config).run(
         context,
         driver_pack,
         regime,
+        valuation_output,
         previous_state=EpisodeState.EPISODE_EXHAUSTED,
     )
-    watchlist = MispricingWatchlistEngine(config).run(context, driver_pack, regime, episode)
+    watchlist = MispricingWatchlistEngine(config).run(context, driver_pack, regime, episode, valuation_output)
 
     assert episode.episode_reseed_eligible is True
     assert watchlist.window_reseed_flag is True
 
 
-def test_m5_rule_table_downgrades_near_event_to_amber_starter() -> None:
-    config, context, driver_pack, regime = _build_chain()
-    episode = EpisodeStateMachine(config).run(context, driver_pack, regime)
-    watchlist = MispricingWatchlistEngine(config).run(context, driver_pack, regime, episode)
-    research_ticket = ResearchRiskTemplateEngine(config).run(context, watchlist, regime, episode)
-    gate = FinalGatekeepingEngine(config).run(context, regime, episode, watchlist, research_ticket)
+def test_m5_rule_table_without_event_proximity_can_produce_green_half() -> None:
+    config, context, valuation_output, driver_pack, regime = _build_chain()
+    episode = EpisodeStateMachine(config).run(context, driver_pack, regime, valuation_output)
+    watchlist = MispricingWatchlistEngine(config).run(context, driver_pack, regime, episode, valuation_output)
+    research_ticket = ResearchRiskTemplateEngine(config).run(context, watchlist, regime, episode, valuation_output)
+    gate = FinalGatekeepingEngine(config).run(context, regime, episode, watchlist, research_ticket, valuation_output)
 
-    assert gate.overall_gate == GateColor.AMBER
-    assert gate.suggested_tier == SuggestedTier.STARTER
-    assert gate.event_proximity_state.value == "near"
+    assert gate.overall_gate == GateColor.GREEN
+    assert gate.suggested_tier == SuggestedTier.HALF
 
 
 def test_m6_builds_ticket_with_regime_and_episode_ids() -> None:
-    config, context, driver_pack, regime = _build_chain()
-    episode = EpisodeStateMachine(config).run(context, driver_pack, regime)
-    watchlist = MispricingWatchlistEngine(config).run(context, driver_pack, regime, episode)
-    research_ticket = ResearchRiskTemplateEngine(config).run(context, watchlist, regime, episode)
-    gate = FinalGatekeepingEngine(config).run(context, regime, episode, watchlist, research_ticket)
+    config, context, valuation_output, driver_pack, regime = _build_chain()
+    episode = EpisodeStateMachine(config).run(context, driver_pack, regime, valuation_output)
+    watchlist = MispricingWatchlistEngine(config).run(context, driver_pack, regime, episode, valuation_output)
+    research_ticket = ResearchRiskTemplateEngine(config).run(context, watchlist, regime, episode, valuation_output)
+    gate = FinalGatekeepingEngine(config).run(context, regime, episode, watchlist, research_ticket, valuation_output)
     ticket = ExecutionRiskTicketEngine(config).run(
         context,
         regime,
@@ -145,4 +145,4 @@ def test_m6_builds_ticket_with_regime_and_episode_ids() -> None:
     assert ticket.entry_zone_final["low"] <= ticket.entry_zone_final["high"]
     assert ticket.parent_regime_id == regime.regime_version_id
     assert ticket.episode_version_id == episode.episode_version_id
-    assert "Section 6 - Continuity" in ticket.trade_ticket_final
+    assert "Section 5 - Continuity" in ticket.trade_ticket_final

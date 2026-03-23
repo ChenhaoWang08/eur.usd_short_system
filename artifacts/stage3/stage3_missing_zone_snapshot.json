@@ -1,0 +1,162 @@
+{
+  "watchlist_item": {
+    "fair_value_proxy": 1.06725,
+    "price_vs_signal_gap": 0.01475000000000004,
+    "mispricing_score": 0.9999999999999999,
+    "mispricing_entry_threshold": 0.01,
+    "mispricing_exit_threshold": 0.004,
+    "watchlist_time_decay": "high_priority may persist for at most 3 trading days before decaying to on, or to off if the episode weakens.",
+    "watchlist_status": "high_priority",
+    "entry_reference_zone_research": null,
+    "watchlist_note_auto": "ValuationMode=rates_relative_mainline; ValuationAvailability=derived; FallbackTriggered=false; MispricingState=rich_large; MispricingZScore=3.7570116911393656; RegimeAlignment=aligned; EpisodeAlignment=aligned; Divergence=large; IV=support; Watchlist=high_priority. SetupState=draftable; SetupTier=half; ValuationAlignment=aligned.",
+    "regime_alignment_state": "aligned",
+    "episode_alignment_state": "aligned",
+    "divergence_state": "large",
+    "iv_state": "support",
+    "tactical_fair_value_proxy": {
+      "contract_version": "m3.v1",
+      "proxy_value": 1.06725,
+      "valuation_mode": "rates_relative_mainline",
+      "availability_status": "derived",
+      "freshness_status": "fresh",
+      "fallback_triggered": false,
+      "source_reference": "valuation_output.fair_value_estimate",
+      "derivation_note": "M3 tactical fair value proxy uses the Stage 2 rates-relative fair value output on the canonical path.",
+      "provenance": {
+        "research_source_tag": "LSEG",
+        "research_data_mode": "replay",
+        "research_as_of": "2026-03-15T08:00:00+00:00",
+        "research_fetch_log_present": false,
+        "valuation_output_contract_version": "valuation.v1",
+        "valuation_output_model_version": "rrfv.mvp.v1",
+        "valuation_output_state": "rich_large",
+        "m0_contract_version": "m0.v1",
+        "input_mapping": [
+          "eurusd_spot",
+          "ecb_ois_3m_change_bp",
+          "ecb_ois_1y_change_bp",
+          "fed_ois_3m_change_bp",
+          "fed_ois_1y_change_bp",
+          "eu_2y_yield_bp",
+          "us_2y_yield_bp",
+          "eu_10y_yield_bp",
+          "us_10y_yield_bp"
+        ]
+      }
+    },
+    "setup_contract": {
+      "contract_version": "m3_setup.v1",
+      "setup_state": "draftable",
+      "watchlist_state": "high_priority",
+      "setup_tier": "half",
+      "qualification_reason": "watchlist=high_priority; alignment=aligned; entry_readiness=draftable_ready",
+      "qualification_blockers": [],
+      "qualification_downgrades": [],
+      "mispricing_significance": "high",
+      "valuation_alignment": "aligned",
+      "entry_readiness_state": "draftable_ready",
+      "setup_regime_state": "short_eur_favorable",
+      "setup_regime_confidence": 1.0,
+      "regime_valuation_alignment_state": "aligned",
+      "alignment_reason": "EUR is rich versus fair value while regime remains short-EUR favorable.",
+      "alignment_blocker": null,
+      "alignment_downgrade": null,
+      "legacy_fields_retained": [
+        "watchlist_status",
+        "mispricing_score",
+        "entry_reference_zone_research",
+        "reasons"
+      ]
+    },
+    "window_generation_reason": "Regime=short_eur_favorable; episode_state=MISPRICING_WINDOW; divergence_state=large.",
+    "window_decay_reason": null,
+    "window_reseed_flag": false,
+    "reasons": [
+      "Tactical fair value proxy mode=rates_relative_mainline; availability=derived; source=valuation_output.fair_value_estimate.",
+      "Fair value proxy=1.0673; gap=0.0148.",
+      "mispricing_state=rich_large; mispricing_zscore=3.7570116911393656; model_version=rrfv.mvp.v1.",
+      "Mispricing score=1.00.",
+      "high_priority may persist for at most 3 trading days before decaying to on, or to off if the episode weakens.",
+      "setup_state=draftable; setup_tier=half; mispricing_significance=high; valuation_alignment=aligned.",
+      "window_generation_reason=Regime=short_eur_favorable; episode_state=MISPRICING_WINDOW; divergence_state=large."
+    ]
+  },
+  "research_risk_template": {
+    "research_entry_zone": null,
+    "research_invalidation_price": 1.089851985148083,
+    "research_invalidation": "Invalidate the research setup if EUR/USD spot trades above 1.0899.",
+    "episode_invalidation": "Invalidate the current episode if front-end repricing and curve confirmation stop supporting the live short EUR window.",
+    "regime_invalidation": "Invalidate the higher-level regime if research-layer policy, curve, and macro confirmation no longer support a persistent short EUR bias.",
+    "event_invalidation": "Invalidate if the ECB repricing after dovish CPI surprise path no longer matches the episode interpretation.",
+    "research_soft_target": 1.06725,
+    "ticket_validity_window": {
+      "start": "2026-03-15T08:00:00+00:00",
+      "end": "2026-03-18T08:00:00+00:00"
+    },
+    "research_rr_estimate": 1.8785058455696708,
+    "event_risk_note": "Next catalyst=ECB repricing after dovish CPI surprise; hours_to_event=18.0; regime=short_eur_favorable; episode=MISPRICING_WINDOW; zone_mode=missing_watchlist_zone; zone_availability=missing; valuation_state=rich_large; valuation_fallback=false.",
+    "draft_confidence": "high",
+    "is_valid": false,
+    "execution_reference_zone": {
+      "contract_version": "m4.v1",
+      "zone_bounds": null,
+      "availability_status": "missing",
+      "freshness_status": "fresh",
+      "derivation_mode": "missing_watchlist_zone",
+      "legacy_mapping_applied": false,
+      "source_reference": "watchlist_item.entry_reference_zone_research",
+      "derivation_note": "M4 did not receive a research entry zone from M3, so execution reference remains explicit missingness.",
+      "provenance": {
+        "research_source_tag": "LSEG",
+        "research_data_mode": "replay",
+        "research_as_of": "2026-03-15T08:00:00+00:00",
+        "watchlist_status": "high_priority",
+        "m3_tactical_proxy_contract_version": "m3.v1",
+        "m3_tactical_proxy_mode": "rates_relative_mainline",
+        "m3_tactical_proxy_value": 1.06725
+      }
+    },
+    "risk_template_contract": {
+      "contract_version": "m4_risk.v1",
+      "entry_reference_zone": null,
+      "invalidation_rule": {
+        "price_invalidation": 1.089851985148083,
+        "episode_invalidation": "episode_support_breaks",
+        "regime_invalidation": "short_eur_favorable",
+        "event_invalidation": "ECB repricing after dovish CPI surprise"
+      },
+      "target_reference": 1.06725,
+      "expected_reversion_path": "spot_to_fair_value_lower",
+      "validity_window": {
+        "start": "2026-03-15T08:00:00+00:00",
+        "end": "2026-03-18T08:00:00+00:00"
+      },
+      "risk_reward_estimate": 1.8785058455696708,
+      "template_quality_state": "missing_dependency",
+      "template_missing_fields": [
+        "execution_reference_zone_missing"
+      ],
+      "legacy_fields_retained": [
+        "research_entry_zone",
+        "research_invalidation_price",
+        "research_invalidation",
+        "research_soft_target",
+        "ticket_validity_window",
+        "research_rr_estimate"
+      ],
+      "provenance": {
+        "watchlist_status": "high_priority",
+        "setup_state": "draftable",
+        "valuation_state": "rich_large",
+        "valuation_fallback": false,
+        "execution_reference_zone_status": "missing"
+      }
+    },
+    "notes": [
+      "watchlist_status=high_priority",
+      "execution_reference_zone=missing; legacy_mapping_applied=false",
+      "template_quality_state=missing_dependency; template_missing_fields=execution_reference_zone_missing",
+      "Research template remains research-layer only and must be rechecked in M5."
+    ]
+  }
+}

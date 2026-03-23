@@ -100,6 +100,8 @@ def test_lseg_adapter_blocks_when_one_ois_ric_is_missing(monkeypatch) -> None:
     assert exc_info.value.error_code == "LSEG_OIS_RIC_MISSING"
     assert exc_info.value.blocking is True
     assert exc_info.value.payload["missing_fields"] == ["ecb_ois_3m_change_bp"]
+    assert exc_info.value.error_contract.source == "workspace"
+    assert exc_info.value.error_contract.field_path == "ecb_ois_3m_change_bp"
 
 
 def test_lseg_adapter_blocks_when_all_ois_rics_are_missing(monkeypatch) -> None:

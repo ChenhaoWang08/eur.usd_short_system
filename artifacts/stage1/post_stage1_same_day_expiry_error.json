@@ -1,0 +1,60 @@
+{
+  "selected_contract": "6EH6",
+  "selected_contract_expiry": "2026-03-15",
+  "days_to_expiry": 0,
+  "execution_contract_status": "expired_or_same_day_expiry",
+  "roll_rule_applied": "same_day_or_expired_contract_block",
+  "m0_contract": {
+    "contract_version": "m0.v1",
+    "admission_status": "blocked",
+    "admission_eligible": false,
+    "blocker_status": "blocking",
+    "blocker_code": "M0_EXECUTION_CONTRACT_STATUS_BLOCKING",
+    "blocker_reason": "Execution contract is expired or same-day expiry and cannot pass the M0 boundary.",
+    "blocker_payload": {
+      "selected_contract": "6EH6",
+      "selected_contract_expiry": "2026-03-15",
+      "days_to_expiry": 0,
+      "execution_contract_status": "expired_or_same_day_expiry",
+      "roll_rule_applied": "same_day_or_expired_contract_block"
+    },
+    "freshness_status": "fresh",
+    "freshness_evidence": {
+      "research_status": "fresh",
+      "execution_status": "fresh",
+      "research_latency_minutes": 0.0,
+      "execution_latency_seconds": 0.0,
+      "research_stale_after_minutes": 180,
+      "execution_stale_after_seconds": 30
+    },
+    "provenance": {
+      "research_source_tag": "LSEG",
+      "execution_source_tag": "IBKR",
+      "research_data_mode": "replay",
+      "execution_data_mode": "replay",
+      "runtime_mode": "replay",
+      "research_as_of": "2026-03-15T08:00:00+00:00",
+      "execution_as_of": "2026-03-15T08:00:00+00:00",
+      "research_fetch_log_present": false,
+      "execution_fetch_log_present": false,
+      "research_fetch_adapter": null,
+      "execution_fetch_adapter": null,
+      "signal_exec_basis": 0.0010499999999999954,
+      "basis_deviation_flag": false,
+      "basis_threshold": 0.0015,
+      "event_context_status": "provided",
+      "event_override_present": false,
+      "override_log_entries": 0,
+      "valuation_context_status": "provided",
+      "valuation_context_source_type": "legacy_research_snapshot",
+      "selected_contract": "6EH6",
+      "selected_contract_expiry": "2026-03-15",
+      "days_to_expiry": 0,
+      "execution_contract_status": "expired_or_same_day_expiry",
+      "roll_rule_applied": "same_day_or_expired_contract_block",
+      "quote_reference_type": "live_bid_ask",
+      "quote_quality_status": "live",
+      "quote_fallback_applied": false
+    }
+  }
+}

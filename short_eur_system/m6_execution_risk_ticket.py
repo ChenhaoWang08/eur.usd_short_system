@@ -6,7 +6,6 @@ from .domain import (
     DivergenceState,
     EpisodeSnapshot,
     EpisodeState,
-    EventProximityState,
     ExecutionRiskTicket,
     GateColor,
     GatekeepingDecision,
@@ -15,7 +14,25 @@ from .domain import (
     ResearchRiskTemplate,
     SignalSupport,
     SuggestedTier,
+    TicketabilityContract,
+    TicketAdmissionContract,
     TicketStatus,
+)
+
+_MINIMUM_ADMISSION_SET = (
+    "gate_not_red",
+    "approved_tier_available",
+    "execution_symbol_present",
+    "contract_not_too_close",
+    "valid_research_draft",
+    "positive_risk_budget",
+    "regime_not_invalid",
+    "episode_invalidation_present",
+    "regime_invalidation_present",
+    "ticketable_episode_state",
+    "deviation_not_large",
+    "research_entry_zone_present",
+    "canonical_execution_reference_available",
 )
 
 
@@ -33,7 +50,7 @@ class ExecutionRiskTicketEngine:
         research_risk_template: ResearchRiskTemplate,
     ) -> ExecutionRiskTicket:
         execution = context.execution_snapshot
-        self._validate_preconditions(
+        admission_contract = self.evaluate_admission(
             context=context,
             regime_decision=regime_decision,
             gatekeeping_decision=gatekeeping_decision,
@@ -41,13 +58,9 @@ class ExecutionRiskTicketEngine:
             research_risk_template=research_risk_template,
             episode_snapshot=episode_snapshot,
         )
+        self._validate_preconditions(admission_contract)
 
         position_tier = approved_tier
-        if (
-            position_tier == SuggestedTier.HALF
-            and gatekeeping_decision.event_proximity_state == EventProximityState.NEAR
-        ):
-            position_tier = SuggestedTier.STARTER
         if (
             position_tier == SuggestedTier.HALF
             and gatekeeping_decision.deviation_state == DivergenceState.MEDIUM
@@ -75,17 +88,7 @@ class ExecutionRiskTicketEngine:
         price_invalidation = self._price_invalidation(position_tier)
         episode_invalidation = research_risk_template.episode_invalidation or ""
         regime_invalidation = research_risk_template.regime_invalidation or ""
-        event_invalidation = research_risk_template.event_invalidation or ""
         time_stop = self._time_stop(episode_snapshot.episode_state)
-        event_hold_rule = self._event_hold_rule(
-            gatekeeping_decision.event_proximity_state,
-            position_tier,
-        )
-        pre_event_reduce_rule = self._pre_event_reduce_rule(
-            gatekeeping_decision.event_proximity_state,
-            position_tier,
-        )
-        post_event_add_rule = self._post_event_add_rule(position_tier)
         roll_attention_flag = execution.days_to_expiry <= self.config.expiry_near_days
         contract_continuity_note = self._contract_continuity_note(execution.days_to_expiry)
         trade_ticket_final = self._trade_ticket_final(
@@ -99,13 +102,42 @@ class ExecutionRiskTicketEngine:
             price_invalidation=price_invalidation,
             episode_invalidation=episode_invalidation,
             regime_invalidation=regime_invalidation,
-            event_invalidation=event_invalidation,
             time_stop=time_stop,
-            event_hold_rule=event_hold_rule,
-            pre_event_reduce_rule=pre_event_reduce_rule,
-            post_event_add_rule=post_event_add_rule,
             contract_continuity_note=contract_continuity_note,
             roll_attention_flag=roll_attention_flag,
+        )
+        ticket_payload = {
+            "underlying": execution.front_contract,
+            "execution_object": "EUR futures front contract",
+            "direction": "short_eur",
+            "entry_reference_zone": entry_zone_final,
+            "invalidation": {
+                "hard_stop_final": hard_stop_final,
+                "price_invalidation": price_invalidation,
+                "episode_invalidation": episode_invalidation,
+                "regime_invalidation": regime_invalidation,
+            },
+            "target": soft_target_final,
+            "sizing_placeholder": starter_size_hint,
+            "risk_placeholder": f"risk_budget_usd={self.config.risk_budget_usd}",
+            "validity_window": research_risk_template.ticket_validity_window,
+            "provenance": {
+                "parent_regime_id": regime_decision.regime_version_id,
+                "episode_version_id": episode_snapshot.episode_version_id,
+                "gate_state": gatekeeping_decision.overall_gate.value,
+                "admission_outcome": admission_contract.admission_outcome,
+            },
+            "current_gate_state": gatekeeping_decision.overall_gate.value,
+        }
+        ticketability_contract = self._build_ticketability_contract(
+            context=context,
+            regime_decision=regime_decision,
+            episode_snapshot=episode_snapshot,
+            gatekeeping_decision=gatekeeping_decision,
+            research_risk_template=research_risk_template,
+            approved_tier=approved_tier,
+            admission_contract=admission_contract,
+            ticket_payload=ticket_payload,
         )
 
         return ExecutionRiskTicket(
@@ -120,27 +152,24 @@ class ExecutionRiskTicketEngine:
             price_invalidation=price_invalidation,
             episode_invalidation=episode_invalidation,
             regime_invalidation=regime_invalidation,
-            event_invalidation=event_invalidation,
             time_stop=time_stop,
-            event_hold_rule=event_hold_rule,
-            pre_event_reduce_rule=pre_event_reduce_rule,
-            post_event_add_rule=post_event_add_rule,
             contract_continuity_note=contract_continuity_note,
             roll_attention_flag=roll_attention_flag,
             reentry_allowed_after_exhaustion=episode_snapshot.episode_reseed_eligible,
             trade_ticket_final=trade_ticket_final,
             gate_color=gatekeeping_decision.overall_gate,
             status=TicketStatus.PENDING_APPROVAL,
+            admission_contract=admission_contract,
+            ticketability_contract=ticketability_contract,
             deviation_state=gatekeeping_decision.deviation_state,
             trend_support_state=gatekeeping_decision.trend_support_state,
-            event_proximity_state=gatekeeping_decision.event_proximity_state,
             notes=(
                 "Ticket is generated for manual execution only.",
                 f"Signal-execution basis used={context.signal_exec_basis:.5f}.",
             ),
         )
 
-    def _validate_preconditions(
+    def evaluate_admission(
         self,
         *,
         context: CanonicalMarketContext,
@@ -149,35 +178,177 @@ class ExecutionRiskTicketEngine:
         approved_tier: SuggestedTier,
         research_risk_template: ResearchRiskTemplate,
         episode_snapshot: EpisodeSnapshot,
-    ) -> None:
+    ) -> TicketAdmissionContract:
         execution = context.execution_snapshot
-        if gatekeeping_decision.overall_gate == GateColor.RED:
-            raise ValueError("M6 cannot generate a ticket when overall_gate is red.")
+        satisfied_conditions: list[str] = []
+        non_admissible_reasons: list[str] = []
+
+        if gatekeeping_decision.overall_gate != GateColor.RED:
+            satisfied_conditions.append("gate_not_red")
+        else:
+            non_admissible_reasons.append("overall_gate_red")
+
+        if approved_tier != SuggestedTier.NONE:
+            satisfied_conditions.append("approved_tier_available")
+        else:
+            non_admissible_reasons.append("approved_tier_none")
+
+        if execution.front_contract:
+            satisfied_conditions.append("execution_symbol_present")
+        else:
+            non_admissible_reasons.append("missing_execution_symbol")
+
+        if execution.days_to_expiry is None:
+            non_admissible_reasons.append("missing_days_to_expiry")
+        elif execution.days_to_expiry <= self.config.expiry_too_close_days:
+            non_admissible_reasons.append("contract_too_close")
+        else:
+            satisfied_conditions.append("contract_not_too_close")
+
+        if research_risk_template.is_valid:
+            satisfied_conditions.append("valid_research_draft")
+        else:
+            non_admissible_reasons.append("research_draft_invalid")
+
+        if self.config.risk_budget_usd > 0:
+            satisfied_conditions.append("positive_risk_budget")
+        else:
+            non_admissible_reasons.append("non_positive_risk_budget")
+
+        if not (self.config.enable_regime_layer and regime_decision.regime_state == RegimeState.SHORT_EUR_INVALID):
+            satisfied_conditions.append("regime_not_invalid")
+        else:
+            non_admissible_reasons.append("regime_invalid")
+
+        if research_risk_template.episode_invalidation:
+            satisfied_conditions.append("episode_invalidation_present")
+        else:
+            non_admissible_reasons.append("missing_episode_invalidation")
+
+        if research_risk_template.regime_invalidation:
+            satisfied_conditions.append("regime_invalidation_present")
+        else:
+            non_admissible_reasons.append("missing_regime_invalidation")
+
+        if episode_snapshot.episode_state in {
+            EpisodeState.MISPRICING_WINDOW,
+            EpisodeState.REPRICING_CONFIRMATION,
+        }:
+            satisfied_conditions.append("ticketable_episode_state")
+        else:
+            non_admissible_reasons.append("episode_not_ticketable")
+
+        if gatekeeping_decision.deviation_state != DivergenceState.LARGE:
+            satisfied_conditions.append("deviation_not_large")
+        else:
+            non_admissible_reasons.append("large_live_vs_research_deviation")
+
+        if research_risk_template.research_entry_zone is not None:
+            satisfied_conditions.append("research_entry_zone_present")
+        else:
+            non_admissible_reasons.append("missing_research_entry_zone")
+
+        quote_reference_allowed = True
+        if context.m0_contract is not None:
+            quote_reference_allowed = bool(
+                context.m0_contract.provenance.get(
+                    "quote_fallback_canonical_execution_allowed",
+                    True,
+                )
+            )
+        if quote_reference_allowed:
+            satisfied_conditions.append("canonical_execution_reference_available")
+        else:
+            non_admissible_reasons.append("execution_reference_not_canonical")
+
+        admission_eligible = not non_admissible_reasons
+        return TicketAdmissionContract(
+            contract_version="m6.v1",
+            admission_owner="m6_execution_risk_ticket",
+            admission_eligible=admission_eligible,
+            admission_outcome=(
+                "admitted_pending_approval"
+                if admission_eligible
+                else "non_admissible"
+            ),
+            minimum_admission_set=_MINIMUM_ADMISSION_SET,
+            satisfied_conditions=tuple(satisfied_conditions),
+            non_admissible_reasons=tuple(non_admissible_reasons),
+            upstream_gate_color=gatekeeping_decision.overall_gate,
+            upstream_suggested_tier=gatekeeping_decision.suggested_tier,
+            pending_approval_formalized=True,
+            pending_approval_semantics=(
+                "Ticket exists, passed system admission, is non-terminal, and awaits manual ticket approval."
+                if admission_eligible
+                else None
+            ),
+            next_legal_actions=("ticket_approve", "ticket_reject") if admission_eligible else (),
+            legacy_fields_retained=(
+                "status",
+                "gate_color",
+                "deviation_state",
+                "trend_support_state",
+            ),
+        )
+
+    def _validate_preconditions(
+        self,
+        admission_contract: TicketAdmissionContract,
+    ) -> None:
+        if admission_contract.admission_eligible:
+            return
+        raise ValueError(
+            "M6 admission denied: " + ",".join(admission_contract.non_admissible_reasons)
+        )
+
+    def _build_ticketability_contract(
+        self,
+        *,
+        context: CanonicalMarketContext,
+        regime_decision: RegimeDecision,
+        episode_snapshot: EpisodeSnapshot,
+        gatekeeping_decision: GatekeepingDecision,
+        research_risk_template: ResearchRiskTemplate,
+        approved_tier: SuggestedTier,
+        admission_contract: TicketAdmissionContract,
+        ticket_payload: dict[str, object],
+    ) -> TicketabilityContract:
+        draft_blockers: list[str] = []
         if approved_tier == SuggestedTier.NONE:
-            raise ValueError("M6 cannot generate a ticket without an approved position tier.")
-        if not execution.front_contract:
-            raise ValueError("M6 requires exec_symbol_front.")
-        if execution.days_to_expiry <= self.config.expiry_too_close_days:
-            raise ValueError("M6 cannot generate a ticket when the contract is too close to expiry.")
+            draft_blockers.append("approved_tier_none")
+        if research_risk_template.research_entry_zone is None:
+            draft_blockers.append("missing_entry_reference_zone")
+        if research_risk_template.research_soft_target is None:
+            draft_blockers.append("missing_target_reference")
         if not research_risk_template.is_valid:
-            raise ValueError("M6 requires a valid research ticket draft.")
-        if self.config.risk_budget_usd <= 0:
-            raise ValueError("M6 requires a positive risk budget.")
-        if self.config.enable_regime_layer and regime_decision.regime_state == RegimeState.SHORT_EUR_INVALID:
-            raise ValueError("M6 cannot generate a ticket when regime_state is short_eur_invalid.")
-        if not research_risk_template.episode_invalidation:
-            raise ValueError("M6 requires episode_invalidation.")
-        if not research_risk_template.regime_invalidation:
-            raise ValueError("M6 requires regime_invalidation.")
-        if not research_risk_template.event_invalidation:
-            raise ValueError("M6 requires event_invalidation.")
+            draft_blockers.append("research_template_invalid")
         if episode_snapshot.episode_state not in {
             EpisodeState.MISPRICING_WINDOW,
             EpisodeState.REPRICING_CONFIRMATION,
         }:
-            raise ValueError("M6 only tickets MISPRICING_WINDOW or REPRICING_CONFIRMATION episodes.")
-        if gatekeeping_decision.deviation_state == DivergenceState.LARGE:
-            raise ValueError("M6 cannot ticket large live-vs-research deviation.")
+            draft_blockers.append("episode_not_ticketable")
+        if gatekeeping_decision.overall_gate == GateColor.RED:
+            draft_blockers.append("gate_red")
+
+        draftable_state = not draft_blockers
+        ticket_blockers = tuple(admission_contract.non_admissible_reasons)
+        ticketable_state = admission_contract.admission_eligible
+        return TicketabilityContract(
+            contract_version="m6_ticketability.v1",
+            ticketability_owner="m6_execution_risk_ticket",
+            draftable_state=draftable_state,
+            ticketable_state=ticketable_state,
+            draft_blockers=tuple(draft_blockers),
+            ticket_blockers=ticket_blockers,
+            ticket_payload=ticket_payload if ticketable_state else None,
+            approval_handoff_state="waiting_ticket_approval" if ticketable_state else "not_handed_off",
+            current_gate_state=gatekeeping_decision.overall_gate,
+            legacy_fields_retained=(
+                "admission_contract",
+                "trade_ticket_final",
+                "status",
+            ),
+        )
 
     def _entry_zone_final(
         self,
@@ -266,41 +437,6 @@ class ExecutionRiskTicketEngine:
             )
         raise ValueError("M6 requires a mature episode_state for time_stop.")
 
-    def _event_hold_rule(
-        self,
-        event_proximity_state: EventProximityState,
-        position_tier: SuggestedTier,
-    ) -> str:
-        if event_proximity_state == EventProximityState.FAR and position_tier == SuggestedTier.STARTER:
-            return "Holding allowed under normal review cadence"
-        if event_proximity_state == EventProximityState.FAR and position_tier == SuggestedTier.HALF:
-            return "Holding allowed if regime and episode remain aligned"
-        if event_proximity_state == EventProximityState.NEAR and position_tier == SuggestedTier.STARTER:
-            return "Holding allowed only with elevated review caution"
-        if event_proximity_state == EventProximityState.NEAR and position_tier == SuggestedTier.HALF:
-            return "Do not initiate or keep half-tier through event window; downgrade required"
-        raise ValueError("M6 does not allow ticketing in too_close event windows.")
-
-    def _pre_event_reduce_rule(
-        self,
-        event_proximity_state: EventProximityState,
-        position_tier: SuggestedTier,
-    ) -> str:
-        if event_proximity_state == EventProximityState.FAR:
-            return "No forced pre-event reduction"
-        if event_proximity_state == EventProximityState.NEAR and position_tier == SuggestedTier.STARTER:
-            return "Review for partial reduction before event"
-        if event_proximity_state == EventProximityState.NEAR and position_tier == SuggestedTier.HALF:
-            return "Reduce to starter before event"
-        raise ValueError("M6 does not allow ticketing in too_close event windows.")
-
-    def _post_event_add_rule(self, position_tier: SuggestedTier) -> str:
-        if position_tier == SuggestedTier.STARTER:
-            return "May consider adding only after re-running gatekeeping"
-        if position_tier == SuggestedTier.HALF:
-            return "No automatic add; require new ticket cycle"
-        return "No add allowed"
-
     def _contract_continuity_note(self, days_to_expiry: int) -> str | None:
         if not self.config.enable_contract_continuity_note:
             return None
@@ -324,11 +460,7 @@ class ExecutionRiskTicketEngine:
         price_invalidation: str,
         episode_invalidation: str,
         regime_invalidation: str,
-        event_invalidation: str,
         time_stop: str,
-        event_hold_rule: str,
-        pre_event_reduce_rule: str,
-        post_event_add_rule: str,
         contract_continuity_note: str | None,
         roll_attention_flag: bool,
     ) -> str:
@@ -345,15 +477,10 @@ class ExecutionRiskTicketEngine:
             f"price_invalidation: {price_invalidation}",
             f"episode_invalidation: {episode_invalidation}",
             f"regime_invalidation: {regime_invalidation}",
-            f"event_invalidation: {event_invalidation}",
             f"time_stop: {time_stop}",
             "Section 4 - Reward",
             f"soft_target_final: {soft_target_final:.6f}",
-            "Section 5 - Event Handling",
-            f"event_hold_rule: {event_hold_rule}",
-            f"pre_event_reduce_rule: {pre_event_reduce_rule}",
-            f"post_event_add_rule: {post_event_add_rule}",
-            "Section 6 - Continuity",
+            "Section 5 - Continuity",
             f"roll_attention_flag: {str(roll_attention_flag).lower()}",
         ]
         if contract_continuity_note:

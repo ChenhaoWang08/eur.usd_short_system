@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from .config import WorkflowConfig
-from .domain import CanonicalMarketContext, EventDriverPack
+from .domain import CanonicalMarketContext, EventDriverPack, M1EvidenceSurface
 from .runtime_errors import WorkflowRuntimeError
 
 
@@ -90,14 +90,75 @@ class EventDriverPackEngine:
             + (0.25 * long_end_relative_growth_driver)
             + (0.10 * volatility_complacency_driver)
         )
-        event_window_active = abs(research.hours_to_event) <= self.config.event_window_hours
+
+        support_signals: list[str] = []
+        weakness_signals: list[str] = []
+        uncertainty_flags: list[str] = []
+
+        if front_end_policy_driver >= 0.60:
+            support_signals.append("front_end_policy_driver")
+        elif front_end_policy_driver < 0.35:
+            weakness_signals.append("front_end_policy_driver_weak")
+
+        if curve_confirmation_flag:
+            support_signals.append("curve_confirmation_flag")
+        else:
+            weakness_signals.append("curve_confirmation_absent")
+
+        if long_end_relative_growth_driver >= 0.50:
+            support_signals.append("long_end_relative_growth_driver")
+        elif long_end_relative_growth_driver < 0.35:
+            weakness_signals.append("long_end_relative_growth_driver_weak")
+
+        if iv_complacency_flag:
+            support_signals.append("iv_complacency_flag")
+        elif research.eurusd_implied_vol_pct is None and research.data_mode != "live":
+            uncertainty_flags.append("iv_missing_replay_neutralized")
+        else:
+            weakness_signals.append("iv_not_supportive")
+
+        if context.research_stale:
+            uncertainty_flags.append("research_stale")
+
+        evidence_contract = M1EvidenceSurface(
+            contract_version="m1.v1",
+            layer_role="driver_evidence_layer",
+            conclusion_ownership="regime_episode_workflow_not_owned",
+            evidence_inputs={
+                "front_end_policy_impulse_bp": research.front_end_policy_impulse_bp,
+                "eu_us_2y_spread_bp": eu_us_2y_spread,
+                "eu_us_10y_spread_bp": eu_us_10y_spread,
+                "eu_curve_slope_bp": eu_curve_slope,
+                "us_curve_slope_bp": us_curve_slope,
+                "eurusd_realized_vol_pct": research.eurusd_realized_vol_pct,
+                "eurusd_implied_vol_pct": research.eurusd_implied_vol_pct,
+            },
+            normalized_evidence={
+                "front_end_policy_driver": front_end_policy_driver,
+                "curve_confirmation_driver": curve_confirmation_driver,
+                "long_end_relative_growth_driver": long_end_relative_growth_driver,
+                "volatility_complacency_driver": volatility_complacency_driver,
+                "curve_confirmation_flag": curve_confirmation_flag,
+                "iv_complacency_flag": iv_complacency_flag,
+            },
+            aggregate_evidence_strength=driver_strength_score,
+            support_signals=tuple(support_signals),
+            weakness_signals=tuple(weakness_signals),
+            uncertainty_flags=tuple(uncertainty_flags),
+            legacy_semantic_leakage_fields=(
+                "driver_strength_score",
+                "front_end_alignment",
+                "curve_confirmation",
+                "euro_bearish_score",
+            ),
+        )
 
         summary_parts = [
             f"OIS slope diff={ois_slope_diff:.1f}bp",
             f"10Y spread={eu_us_10y_spread:.1f}bp",
             f"curve_confirmation={curve_confirmation_flag}",
             f"iv_complacency={iv_complacency_flag}",
-            f"driver_strength={driver_strength_score:.2f}",
+            f"evidence_strength={driver_strength_score:.2f}",
         ]
         if context.research_stale:
             summary_parts.append("research_stale=true")
@@ -108,11 +169,11 @@ class EventDriverPackEngine:
             f"EU curve slope={eu_curve_slope:.1f}bp; US curve slope={us_curve_slope:.1f}bp.",
         ]
         if curve_confirmation_flag:
-            reasons.append("Front-end repricing and curve structure confirm the short EUR thesis.")
+            reasons.append("Front-end repricing and curve structure support the short EUR evidence set.")
         if iv_complacency_flag:
-            reasons.append("Implied volatility is not pricing a stressed event window.")
+            reasons.append("Implied volatility remains calm versus realized volatility, which adds supportive evidence.")
         if context.research_stale:
-            reasons.append("Research snapshot is stale; treat driver strength as degraded.")
+            reasons.append("Research snapshot is stale; treat driver evidence as degraded.")
 
         return EventDriverPack(
             eur_ois_slope=eur_ois_slope,
@@ -130,7 +191,6 @@ class EventDriverPackEngine:
             volatility_complacency_driver=volatility_complacency_driver,
             driver_snapshot_summary="; ".join(summary_parts) + ".",
             driver_strength_score=driver_strength_score,
-            event_name=research.event_name,
-            event_window_active=event_window_active,
             reasons=tuple(reasons),
+            evidence_contract=evidence_contract,
         )

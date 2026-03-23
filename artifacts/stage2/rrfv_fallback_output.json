@@ -1,0 +1,37 @@
+{
+  "contract_version": "valuation.v1",
+  "fair_value_estimate": 0.95,
+  "fair_value_band_low": 0.9460740074259585,
+  "fair_value_band_high": 0.9539259925740414,
+  "mispricing_gap": 0.13200000000000012,
+  "mispricing_zscore": 33.62207072748443,
+  "mispricing_state": "rich_large",
+  "model_confidence": 0.4499999999999999,
+  "model_version": "rrfv.mvp.v1",
+  "feature_snapshot": {
+    "x1_ois_curve_diff_bp": null,
+    "x2_2y_spread_bp": null,
+    "x3_10y_spread_bp": null
+  },
+  "coefficient_snapshot": {
+    "intercept": 1.1,
+    "b1_x1_ois_curve_diff": 0.0003,
+    "b2_x2_2y_spread": 0.00012,
+    "b3_x3_10y_spread": 5e-05
+  },
+  "estimation_window": "governed_static_coefficients_2026-03-17",
+  "fallback_applied": true,
+  "fallback_reason": "required_inputs_missing:ecb_ois_3m_change_bp",
+  "availability_status": "fallback",
+  "source_reference": "research_snapshot.fair_value_estimate",
+  "freshness_status": "fresh",
+  "provenance": {
+    "research_source_tag": "LSEG",
+    "research_data_mode": "replay",
+    "research_as_of": "2026-03-15T08:00:00+00:00",
+    "missing_inputs": [
+      "ecb_ois_3m_change_bp"
+    ],
+    "fallback_source_type": "legacy_research_snapshot"
+  }
+}

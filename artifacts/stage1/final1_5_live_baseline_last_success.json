@@ -1,0 +1,2212 @@
+{
+  "status": "waiting_gate_approval",
+  "market_context": {
+    "research_snapshot": {
+      "as_of": "2026-03-16T15:13:47.397157+00:00",
+      "eurusd_spot": 1.1494499999999999,
+      "fair_value_estimate": 0.95,
+      "ecb_ois_3m_change_bp": -0.009999999999998899,
+      "fed_ois_3m_change_bp": -0.15800000000001369,
+      "ecb_ois_1y_change_bp": -0.17000000000000348,
+      "fed_ois_1y_change_bp": 5.388999999999999,
+      "eu_2y_yield_bp": 2.3893500000000003,
+      "us_2y_yield_bp": 3.6910499999999997,
+      "eu_10y_yield_bp": 2.9345,
+      "us_10y_yield_bp": 4.2326,
+      "eurusd_realized_vol_pct": 5.820592678796528,
+      "eurusd_implied_vol_pct": 7.89,
+      "event_name": "Live market snapshot",
+      "hours_to_event": 999.0,
+      "event_bias": 0.0,
+      "notes": [
+        "fair_value_estimate sourced from manual research input = 0.9500.",
+        "Event metadata is using neutral live defaults because no event-calendar bridge is wired and no Event Override was provided.",
+        "Live EUR/USD spot, rates, and OIS snapshots were fetched from LSEG Workspace."
+      ],
+      "signal_object": "EUR/USD spot",
+      "source_tag": "LSEG",
+      "data_mode": "live",
+      "fetch_log": {
+        "adapter_name": "LsegWorkspaceAdapter",
+        "source_tag": "LSEG",
+        "requested_fields": [
+          "eurusd_spot",
+          "eu_2y_yield_bp",
+          "us_2y_yield_bp",
+          "eu_10y_yield_bp",
+          "us_10y_yield_bp",
+          "ecb_ois_3m_change_bp",
+          "fed_ois_3m_change_bp",
+          "ecb_ois_1y_change_bp",
+          "fed_ois_1y_change_bp",
+          "eurusd_realized_vol_pct",
+          "eurusd_implied_vol_pct",
+          "event_name",
+          "hours_to_event",
+          "event_bias",
+          "fair_value_estimate"
+        ],
+        "returned_fields": [
+          "eurusd_spot",
+          "fair_value_estimate",
+          "eu_2y_yield_bp",
+          "us_2y_yield_bp",
+          "eu_10y_yield_bp",
+          "us_10y_yield_bp",
+          "ecb_ois_3m_change_bp",
+          "fed_ois_3m_change_bp",
+          "ecb_ois_1y_change_bp",
+          "fed_ois_1y_change_bp",
+          "eurusd_realized_vol_pct",
+          "eurusd_implied_vol_pct"
+        ],
+        "missing_fields": [
+          "event_bias",
+          "event_name",
+          "hours_to_event"
+        ],
+        "as_of": "2026-03-16T15:13:47.397157+00:00",
+        "latency_seconds": 7.236436,
+        "mode": "live",
+        "event_override_applied": false,
+        "configured_eurusd_iv_ric": "EUR3MO=",
+        "manual_inputs": {
+          "fair_value_estimate": 0.95
+        }
+      },
+      "event_override": null,
+      "override_log": []
+    },
+    "execution_snapshot": {
+      "as_of": "2026-03-16T15:13:56.221495+00:00",
+      "front_contract": "6EH6",
+      "expiry": "2026-03-16",
+      "days_to_expiry": 0,
+      "bid": 1.15015,
+      "ask": 1.15015,
+      "last": 1.15015,
+      "bar_open": 1.15015,
+      "bar_high": 1.15015,
+      "bar_low": 1.15015,
+      "bar_close": 1.15015,
+      "session_vwap": 1.1456129693356043,
+      "notes": [
+        "Live execution snapshot from TWS 127.0.0.1:7496.",
+        "Resolved front contract = 6EH6.",
+        "IBKR quote feed did not provide a usable bid/ask snapshot in time; execution prices fell back to the latest historical bar close."
+      ],
+      "execution_object": "EUR futures front contract",
+      "source_tag": "IBKR",
+      "data_mode": "live",
+      "fetch_log": {
+        "adapter_name": "IBKRTwsAdapter",
+        "source_tag": "IBKR",
+        "requested_fields": [
+          "front_contract",
+          "expiry",
+          "days_to_expiry",
+          "bid",
+          "ask",
+          "last",
+          "bar_open",
+          "bar_high",
+          "bar_low",
+          "bar_close",
+          "session_vwap"
+        ],
+        "returned_fields": [
+          "front_contract",
+          "expiry",
+          "days_to_expiry",
+          "bid",
+          "ask",
+          "last",
+          "bar_open",
+          "bar_high",
+          "bar_low",
+          "bar_close",
+          "session_vwap"
+        ],
+        "missing_fields": [
+          "ask",
+          "bid",
+          "last"
+        ],
+        "as_of": "2026-03-16T15:13:56.221495+00:00",
+        "latency_seconds": 1.587806,
+        "mode": "live",
+        "ibkr_host": "127.0.0.1",
+        "ibkr_port": 7496
+      }
+    },
+    "signal_object": "EUR/USD spot",
+    "execution_object": "EUR futures front contract",
+    "signal_exec_basis": 0.000700000000000145,
+    "basis_deviation_flag": false,
+    "basis_threshold": 0.0015,
+    "research_stale": false,
+    "execution_stale": false,
+    "research_latency_minutes": 0.1470723,
+    "execution_latency_seconds": 0.0,
+    "runtime_mode": "live",
+    "m0_contract": {
+      "contract_version": "m0.v1",
+      "admission_status": "eligible",
+      "admission_eligible": true,
+      "blocker_status": "clear",
+      "blocker_code": null,
+      "blocker_reason": null,
+      "blocker_payload": null,
+      "freshness_status": "fresh",
+      "freshness_evidence": {
+        "research_status": "fresh",
+        "execution_status": "fresh",
+        "research_latency_minutes": 0.1470723,
+        "execution_latency_seconds": 0.0,
+        "research_stale_after_minutes": 180,
+        "execution_stale_after_seconds": 30
+      },
+      "provenance": {
+        "research_source_tag": "LSEG",
+        "execution_source_tag": "IBKR",
+        "research_data_mode": "live",
+        "execution_data_mode": "live",
+        "runtime_mode": "live",
+        "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+        "execution_as_of": "2026-03-16T15:13:56.221495+00:00",
+        "research_fetch_log_present": true,
+        "execution_fetch_log_present": true,
+        "research_fetch_adapter": "LsegWorkspaceAdapter",
+        "execution_fetch_adapter": "IBKRTwsAdapter",
+        "event_override_present": false,
+        "override_log_entries": 0,
+        "signal_exec_basis": 0.000700000000000145,
+        "basis_deviation_flag": false,
+        "basis_threshold": 0.0015
+      }
+    },
+    "snapshot_assembly_log": {
+      "adapter_name": "M0 Data Adapter Layer",
+      "signal_object": "EUR/USD spot",
+      "execution_object": "EUR futures front contract",
+      "signal_exec_basis": 0.000700000000000145,
+      "basis_deviation_flag": false,
+      "basis_threshold": 0.0015,
+      "research_stale": false,
+      "execution_stale": false,
+      "research_latency_minutes": 0.1470723,
+      "execution_latency_seconds": 0.0,
+      "mode": "live",
+      "m0_contract": {
+        "contract_version": "m0.v1",
+        "admission_status": "eligible",
+        "admission_eligible": true,
+        "blocker_status": "clear",
+        "blocker_code": null,
+        "blocker_reason": null,
+        "blocker_payload": null,
+        "freshness_status": "fresh",
+        "freshness_evidence": {
+          "research_status": "fresh",
+          "execution_status": "fresh",
+          "research_latency_minutes": 0.1470723,
+          "execution_latency_seconds": 0.0,
+          "research_stale_after_minutes": 180,
+          "execution_stale_after_seconds": 30
+        },
+        "provenance": {
+          "research_source_tag": "LSEG",
+          "execution_source_tag": "IBKR",
+          "research_data_mode": "live",
+          "execution_data_mode": "live",
+          "runtime_mode": "live",
+          "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+          "execution_as_of": "2026-03-16T15:13:56.221495+00:00",
+          "research_fetch_log_present": true,
+          "execution_fetch_log_present": true,
+          "research_fetch_adapter": "LsegWorkspaceAdapter",
+          "execution_fetch_adapter": "IBKRTwsAdapter",
+          "event_override_present": false,
+          "override_log_entries": 0,
+          "signal_exec_basis": 0.000700000000000145,
+          "basis_deviation_flag": false,
+          "basis_threshold": 0.0015
+        }
+      }
+    }
+  },
+  "event_driver_pack": {
+    "eur_ois_slope": -0.16000000000000458,
+    "usd_ois_slope": 5.547000000000013,
+    "ois_slope_diff": -5.707000000000018,
+    "eu_us_2y_spread": -1.3016999999999994,
+    "eu_us_10y_spread": -1.2980999999999998,
+    "eu_curve_slope": 0.5451499999999996,
+    "us_curve_slope": 0.54155,
+    "curve_confirmation_flag": false,
+    "iv_complacency_flag": true,
+    "front_end_policy_driver": 0.0,
+    "curve_confirmation_driver": 0.0,
+    "long_end_relative_growth_driver": 0.0,
+    "volatility_complacency_driver": 1.0,
+    "driver_snapshot_summary": "OIS slope diff=-5.7bp; 10Y spread=-1.3bp; curve_confirmation=False; iv_complacency=True; evidence_strength=0.10.",
+    "driver_strength_score": 0.1,
+    "event_name": "Live market snapshot",
+    "event_window_active": false,
+    "reasons": [
+      "Front-end policy impulse=-2.7bp.",
+      "EU/US 2Y spread=-1.3bp; 10Y spread=-1.3bp.",
+      "EU curve slope=0.5bp; US curve slope=0.5bp.",
+      "Implied volatility is not pricing a stressed event window, which adds supportive evidence."
+    ],
+    "evidence_contract": {
+      "contract_version": "m1.v1",
+      "layer_role": "driver_evidence_layer",
+      "conclusion_ownership": "regime_episode_workflow_not_owned",
+      "evidence_inputs": {
+        "front_end_policy_impulse_bp": -2.705499999999994,
+        "eu_us_2y_spread_bp": -1.3016999999999994,
+        "eu_us_10y_spread_bp": -1.2980999999999998,
+        "eu_curve_slope_bp": 0.5451499999999996,
+        "us_curve_slope_bp": 0.54155,
+        "eurusd_realized_vol_pct": 5.820592678796528,
+        "eurusd_implied_vol_pct": 7.89,
+        "hours_to_event": 999.0
+      },
+      "normalized_evidence": {
+        "front_end_policy_driver": 0.0,
+        "curve_confirmation_driver": 0.0,
+        "long_end_relative_growth_driver": 0.0,
+        "volatility_complacency_driver": 1.0,
+        "curve_confirmation_flag": false,
+        "iv_complacency_flag": true,
+        "event_window_active": false
+      },
+      "aggregate_evidence_strength": 0.1,
+      "support_signals": [
+        "iv_complacency_flag"
+      ],
+      "weakness_signals": [
+        "front_end_policy_driver_weak",
+        "curve_confirmation_absent",
+        "long_end_relative_growth_driver_weak"
+      ],
+      "uncertainty_flags": [],
+      "legacy_semantic_leakage_fields": [
+        "driver_strength_score",
+        "front_end_alignment",
+        "curve_confirmation",
+        "euro_bearish_score"
+      ]
+    }
+  },
+  "regime_decision": {
+    "regime_state": "neutral",
+    "regime_confidence": 0.15,
+    "regime_version_id": "20260316T151347Z-neutral",
+    "regime_start_time": "2026-03-16T15:13:47.397157+00:00",
+    "regime_half_life_hint": "2026-03-31T15:13:47.397157+00:00",
+    "regime_break_conditions": [
+      "Front-end policy differential stops favoring USD over EUR.",
+      "Curve and long-end confirmation stop supporting relative US resilience.",
+      "EUR/USD moves into a deeply undervalued location versus research fair value."
+    ],
+    "regime_refresh_reason": "The higher-level short EUR regime is no longer strong enough for favorable classification, but it is not invalidated. price_gap=0.1994; policy=0.00; curve=0.00; macro=0.00.",
+    "regime_summary_auto": "Regime=neutral; confidence=0.15; policy=0.00; curve=0.00; macro=0.00; fx_location=1.00.",
+    "regime_change_log": [
+      {
+        "recorded_at": "2026-03-16T15:13:47.397157+00:00",
+        "previous_regime_state": null,
+        "new_regime_state": "neutral",
+        "reason": "The higher-level short EUR regime is no longer strong enough for favorable classification, but it is not invalidated. price_gap=0.1994; policy=0.00; curve=0.00; macro=0.00."
+      }
+    ],
+    "previous_regime_state": null,
+    "decision_contract": {
+      "contract_version": "m1_5.v1",
+      "decision_owner": "m1_5_regime_layer",
+      "downstream_boundary": "episode_ticketability_not_owned",
+      "decision_state": "neutral",
+      "evidence_inputs": {
+        "eurusd_spot": 1.1494499999999999,
+        "fair_value_estimate": 0.95,
+        "price_gap": 0.1994499999999999,
+        "research_event_bias": 0.0,
+        "front_end_policy_impulse_bp": -2.705499999999994,
+        "m1_driver_strength_score": 0.1
+      },
+      "evidence_trace": {
+        "policy_score": 0.0,
+        "curve_score": 0.0,
+        "long_end_score": 0.0,
+        "macro_score": 0.0,
+        "fx_location_score": 1.0,
+        "event_window_active": false,
+        "m1_support_signals": [
+          "iv_complacency_flag"
+        ],
+        "m1_weakness_signals": [
+          "front_end_policy_driver_weak",
+          "curve_confirmation_absent",
+          "long_end_relative_growth_driver_weak"
+        ],
+        "m1_uncertainty_flags": []
+      },
+      "confidence_trace": {
+        "policy_weight": 0.35,
+        "curve_weight": 0.25,
+        "macro_weight": 0.25,
+        "fx_location_weight": 0.15,
+        "weighted_policy": 0.0,
+        "weighted_curve": 0.0,
+        "weighted_macro": 0.0,
+        "weighted_fx_location": 0.15,
+        "regime_confidence": 0.15,
+        "favorable_threshold": 0.6,
+        "invalid_threshold": 0.25
+      },
+      "ambiguity_flags": [
+        "neutral_regime_band"
+      ],
+      "insufficiency_flags": [],
+      "conflict_flags": [
+        "component_score_dispersion"
+      ],
+      "provenance": {
+        "research_source_tag": "LSEG",
+        "research_data_mode": "live",
+        "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+        "m0_contract_version": "m0.v1",
+        "m1_contract_version": "m1.v1",
+        "execution_not_used": true,
+        "regime_layer_enabled": true
+      },
+      "legacy_presentation_fields": [
+        "regime_refresh_reason",
+        "regime_summary_auto",
+        "regime_change_log"
+      ]
+    }
+  },
+  "episode_snapshot": {
+    "episode_state": "EPISODE_IDLE",
+    "episode_status": "idle",
+    "dominant_driver": "volatility_complacency_driver",
+    "dominant_driver_confidence": 1.0,
+    "next_catalyst": "Live market snapshot",
+    "episode_version_id": "20260316T151347Z-episode-episode_idle",
+    "episode_expiry_hint": "2026-03-19T15:13:47.397157+00:00",
+    "state_transition_reason": "The higher-level regime is neutral, so no active short EUR episode is open.",
+    "episode_parent_regime_id": "20260316T151347Z-neutral",
+    "state_transition_log": [
+      {
+        "event_type": "episode_state_transition_log",
+        "recorded_at": "2026-03-16T15:13:47.397157+00:00",
+        "previous_state": null,
+        "inferred_state": "EPISODE_IDLE",
+        "new_state": "EPISODE_IDLE",
+        "reason": "The higher-level regime is neutral, so no active short EUR episode is open.",
+        "transition_legal": true,
+        "transition_rule_applied": "initial_inference",
+        "reseed_eligible": false,
+        "ticketable_state": false,
+        "downstream_permission": {
+          "observable": true,
+          "draftable": false,
+          "ticketable": false
+        },
+        "episode_parent_regime_id": "20260316T151347Z-neutral",
+        "reseed_event_type": null
+      }
+    ],
+    "episode_reseed_eligible": false,
+    "episode_reseed_reason": null,
+    "override_applied": false,
+    "previous_state": null,
+    "inferred_state": "EPISODE_IDLE",
+    "transition_legal": true,
+    "transition_rule_applied": "initial_inference",
+    "downstream_permission": {
+      "observable": true,
+      "draftable": false,
+      "ticketable": false
+    },
+    "ticketable_state": false
+  },
+  "watchlist_item": {
+    "fair_value_proxy": 0.95,
+    "price_vs_signal_gap": 0.1994499999999999,
+    "mispricing_score": 0.535,
+    "mispricing_entry_threshold": 0.01,
+    "mispricing_exit_threshold": 0.004,
+    "watchlist_time_decay": "off remains off until a new regime-aware mispricing window is detected.",
+    "watchlist_status": "off",
+    "entry_reference_zone_research": null,
+    "watchlist_note_auto": "ValuationMode=legacy_manual_fallback; ValuationAvailability=fallback; FallbackTriggered=true; RegimeAlignment=mixed; EpisodeAlignment=not_aligned; Divergence=large; IV=support; Watchlist=off.",
+    "regime_alignment_state": "mixed",
+    "episode_alignment_state": "not_aligned",
+    "divergence_state": "large",
+    "iv_state": "support",
+    "tactical_fair_value_proxy": {
+      "contract_version": "m3.v1",
+      "proxy_value": 0.95,
+      "valuation_mode": "legacy_manual_fallback",
+      "availability_status": "fallback",
+      "freshness_status": "fresh",
+      "fallback_triggered": true,
+      "source_reference": "research_snapshot.fetch_log.manual_inputs.fair_value_estimate",
+      "derivation_note": "M3 tactical fair value proxy fell back to the legacy manual scalar fair value input.",
+      "provenance": {
+        "research_source_tag": "LSEG",
+        "research_data_mode": "live",
+        "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+        "research_fetch_log_present": true,
+        "manual_fair_value_detected": true,
+        "m0_contract_version": "m0.v1",
+        "manual_fair_value_estimate": 0.95
+      }
+    },
+    "window_generation_reason": null,
+    "window_decay_reason": null,
+    "window_reseed_flag": false,
+    "reasons": [
+      "Tactical fair value proxy mode=legacy_manual_fallback; availability=fallback; source=research_snapshot.fetch_log.manual_inputs.fair_value_estimate.",
+      "Fair value proxy=0.9500; gap=0.1994.",
+      "Mispricing score=0.54.",
+      "off remains off until a new regime-aware mispricing window is detected.",
+      "Legacy manual fair_value_estimate fallback was used to populate the tactical proxy."
+    ]
+  },
+  "research_risk_template": {
+    "research_entry_zone": null,
+    "research_invalidation_price": 1.1561933702496656,
+    "research_invalidation": "Invalidate the research setup if EUR/USD spot trades above 1.1562.",
+    "episode_invalidation": "Invalidate the current episode if front-end repricing and curve confirmation stop supporting the live short EUR window.",
+    "regime_invalidation": "Invalidate the higher-level regime if research-layer policy, curve, and macro confirmation no longer support a persistent short EUR bias.",
+    "event_invalidation": "Invalidate if the Live market snapshot path no longer matches the episode interpretation.",
+    "research_soft_target": 0.95,
+    "ticket_validity_window": {
+      "start": "2026-03-16T15:13:47.397157+00:00",
+      "end": "2026-03-19T15:13:47.397157+00:00"
+    },
+    "research_rr_estimate": 29.57719843573558,
+    "event_risk_note": "Next catalyst=Live market snapshot; hours_to_event=999.0; regime=neutral; episode=EPISODE_IDLE; zone_mode=missing_watchlist_zone; zone_availability=missing.",
+    "draft_confidence": "medium",
+    "is_valid": false,
+    "execution_reference_zone": {
+      "contract_version": "m4.v1",
+      "zone_bounds": null,
+      "availability_status": "missing",
+      "freshness_status": "fresh",
+      "derivation_mode": "missing_watchlist_zone",
+      "legacy_mapping_applied": false,
+      "source_reference": "watchlist_item.entry_reference_zone_research",
+      "derivation_note": "M4 did not receive a research entry zone from M3, so execution reference remains explicit missingness.",
+      "provenance": {
+        "research_source_tag": "LSEG",
+        "research_data_mode": "live",
+        "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+        "watchlist_status": "off",
+        "m3_tactical_proxy_contract_version": "m3.v1",
+        "m3_tactical_proxy_mode": "legacy_manual_fallback",
+        "m3_tactical_proxy_value": 0.95
+      }
+    },
+    "notes": [
+      "watchlist_status=off",
+      "execution_reference_zone=missing; legacy_mapping_applied=false",
+      "Research template remains research-layer only and must be rechecked in M5."
+    ]
+  },
+  "gatekeeping_decision": {
+    "ta_signal": "neutral",
+    "price_action_signal": "conflict",
+    "live_vs_research_deviation": null,
+    "gate_downgrade_rule_result": "regime_neutral,research_zone_missing,contract_too_close,watchlist_off",
+    "event_proximity_rule_result": "far",
+    "overall_gate": "red",
+    "suggested_tier": "none",
+    "gate_conflict_flag": true,
+    "final_gate_note_auto": "Regime=neutral; Episode=EPISODE_IDLE; Trend=neutral; Deviation=large; Event=far; Expiry=too_close; Gate=red; Tier=none.",
+    "trend_support_state": "neutral",
+    "deviation_state": "large",
+    "event_proximity_state": "far",
+    "expiry_proximity_state": "too_close",
+    "decision_contract": {
+      "contract_version": "m5.v1",
+      "decision_owner": "m5_final_gatekeeping",
+      "blocker_reasons": [
+        "research_zone_missing",
+        "contract_too_close",
+        "watchlist_off"
+      ],
+      "downgrade_reasons": [
+        "regime_neutral"
+      ],
+      "informational_annotations": [
+        "trend_support=neutral",
+        "price_action_signal=conflict",
+        "event_proximity=far",
+        "expiry_proximity=too_close",
+        "deviation_measure_status=missing",
+        "execution_reference_zone_status=missing"
+      ],
+      "anomaly_flags": [],
+      "precedence_trace": [
+        "base_table=red/none",
+        "hard_blockers_override=red/none"
+      ],
+      "deviation_measure_status": "missing",
+      "base_gate": "red",
+      "base_tier": "none",
+      "final_gate": "red",
+      "final_tier": "none",
+      "legacy_fields_retained": [
+        "gate_downgrade_rule_result",
+        "event_proximity_rule_result",
+        "reasons"
+      ]
+    },
+    "reasons": [
+      "live_vs_research_deviation=unavailable",
+      "execution_spread=0.00000",
+      "episode_state=EPISODE_IDLE",
+      "regime_state=neutral",
+      "informational_annotations=trend_support=neutral,price_action_signal=conflict,event_proximity=far,expiry_proximity=too_close,deviation_measure_status=missing,execution_reference_zone_status=missing",
+      "downgrade_reasons=regime_neutral",
+      "blocker_reasons=research_zone_missing,contract_too_close,watchlist_off",
+      "precedence_trace=base_table=red/none,hard_blockers_override=red/none"
+    ],
+    "manual_gate_required": true
+  },
+  "gate_approval": null,
+  "execution_risk_ticket": null,
+  "ticket_approval": null,
+  "workflow_contract": {
+    "contract_version": "workflow.v1",
+    "workflow_owner": "short_eur_workflow_engine",
+    "current_state": "waiting_gate_approval",
+    "next_legal_actions": [
+      "gate_approve",
+      "gate_downgrade",
+      "gate_reject"
+    ],
+    "legal_action_matrix": [
+      [
+        "waiting_gate_approval",
+        [
+          "gate_approve",
+          "gate_downgrade",
+          "gate_reject"
+        ]
+      ],
+      [
+        "waiting_ticket_approval",
+        [
+          "ticket_approve",
+          "ticket_reject"
+        ]
+      ],
+      [
+        "ready_for_execution",
+        []
+      ],
+      [
+        "rejected",
+        []
+      ]
+    ],
+    "applied_actions": [],
+    "illegal_action_attempts": [],
+    "transition_trace": [
+      "entered:waiting_gate_approval"
+    ],
+    "rejection_reason": null,
+    "legacy_fields_retained": [
+      "status",
+      "gate_approval",
+      "ticket_approval",
+      "execution_risk_ticket.status"
+    ]
+  },
+  "structured_logs": [
+    {
+      "timestamp": "2026-03-16T15:13:56.221495+00:00",
+      "module_name": "M0 Data Adapter Layer",
+      "regime_version_id": null,
+      "episode_version_id": null,
+      "source_tag": "LSEG+IBKR",
+      "event_type": "m0_context_boundary_log",
+      "payload": {
+        "canonical_surface": "m0_contract",
+        "canonical_contract_version": "m0.v1",
+        "canonical_path_used": true,
+        "compatibility_surfaces": [
+          "signal_exec_basis",
+          "basis_deviation_flag",
+          "research_stale",
+          "execution_stale",
+          "snapshot_assembly_log"
+        ],
+        "compatibility_mapping_visible": true,
+        "fallback_state": "none",
+        "availability_status": "eligible",
+        "freshness_status": "fresh",
+        "legality_state": "clear",
+        "reason_codes": [],
+        "anomaly_flags": [],
+        "runtime_mode": "live",
+        "source_trace": {
+          "research_source_tag": "LSEG",
+          "execution_source_tag": "IBKR",
+          "event_override_present": false,
+          "override_log_entries": 0
+        }
+      },
+      "error_code": null,
+      "degraded_mode": null
+    },
+    {
+      "timestamp": "2026-03-16T15:13:56.221495+00:00",
+      "module_name": "M1 Driver Pack",
+      "regime_version_id": null,
+      "episode_version_id": null,
+      "source_tag": "derived",
+      "event_type": "m1_evidence_log",
+      "payload": {
+        "canonical_surface": "evidence_contract",
+        "canonical_contract_version": "m1.v1",
+        "canonical_path_used": true,
+        "compatibility_surfaces": [
+          "driver_strength_score",
+          "front_end_alignment",
+          "curve_confirmation",
+          "euro_bearish_score"
+        ],
+        "compatibility_mapping_visible": true,
+        "fallback_state": "none",
+        "availability_status": "derived",
+        "freshness_status": null,
+        "legality_state": null,
+        "reason_codes": [
+          "iv_complacency_flag",
+          "front_end_policy_driver_weak",
+          "curve_confirmation_absent",
+          "long_end_relative_growth_driver_weak"
+        ],
+        "anomaly_flags": [],
+        "aggregate_evidence_strength": 0.1,
+        "event_window_active": false
+      },
+      "error_code": null,
+      "degraded_mode": "advisory"
+    },
+    {
+      "timestamp": "2026-03-16T15:13:56.221495+00:00",
+      "module_name": "M1.5 Regime Layer",
+      "regime_version_id": "20260316T151347Z-neutral",
+      "episode_version_id": null,
+      "source_tag": "derived",
+      "event_type": "regime_decision_log",
+      "payload": {
+        "canonical_surface": "decision_contract",
+        "canonical_contract_version": "m1_5.v1",
+        "canonical_path_used": true,
+        "compatibility_surfaces": [
+          "regime_refresh_reason",
+          "regime_summary_auto",
+          "regime_change_log"
+        ],
+        "compatibility_mapping_visible": true,
+        "fallback_state": "none",
+        "availability_status": "neutral",
+        "freshness_status": null,
+        "legality_state": null,
+        "reason_codes": [
+          "neutral_regime_band",
+          "component_score_dispersion"
+        ],
+        "anomaly_flags": [],
+        "decision_owner": "m1_5_regime_layer"
+      },
+      "error_code": null,
+      "degraded_mode": "advisory"
+    },
+    {
+      "timestamp": "2026-03-16T15:13:56.221495+00:00",
+      "module_name": "M2 Episode State Machine",
+      "regime_version_id": "20260316T151347Z-neutral",
+      "episode_version_id": "20260316T151347Z-episode-episode_idle",
+      "source_tag": "derived",
+      "event_type": "episode_state_transition_log",
+      "payload": {
+        "canonical_surface": "episode_snapshot",
+        "canonical_contract_version": "m2.v1",
+        "canonical_path_used": true,
+        "compatibility_surfaces": [
+          "thesis_snapshot",
+          "thesis_state",
+          "thesis_status",
+          "thesis_version_id",
+          "thesis_expiry_hint"
+        ],
+        "compatibility_mapping_visible": true,
+        "fallback_state": "none",
+        "availability_status": "EPISODE_IDLE",
+        "freshness_status": null,
+        "legality_state": "legal",
+        "reason_codes": [
+          "initial_inference"
+        ],
+        "anomaly_flags": [],
+        "ticketable_state": false,
+        "reseed_eligible": false,
+        "downstream_permission": {
+          "observable": true,
+          "draftable": false,
+          "ticketable": false
+        }
+      },
+      "error_code": null,
+      "degraded_mode": null
+    },
+    {
+      "timestamp": "2026-03-16T15:13:56.221495+00:00",
+      "module_name": "M3 Mispricing & Watchlist Engine",
+      "regime_version_id": "20260316T151347Z-neutral",
+      "episode_version_id": "20260316T151347Z-episode-episode_idle",
+      "source_tag": "derived",
+      "event_type": "m3_valuation_watchlist_log",
+      "payload": {
+        "canonical_surface": "tactical_fair_value_proxy",
+        "canonical_contract_version": "m3.v1",
+        "canonical_path_used": true,
+        "compatibility_surfaces": [
+          "fair_value_proxy",
+          "entry_reference_zone_research"
+        ],
+        "compatibility_mapping_visible": true,
+        "fallback_state": "legacy_fallback",
+        "availability_status": "fallback",
+        "freshness_status": "fresh",
+        "legality_state": null,
+        "reason_codes": [],
+        "anomaly_flags": [],
+        "valuation_mode": "legacy_manual_fallback",
+        "source_reference": "research_snapshot.fetch_log.manual_inputs.fair_value_estimate",
+        "watchlist_status": "off",
+        "compatibility_mappings": {
+          "fair_value_proxy_matches_proxy_value": true
+        }
+      },
+      "error_code": null,
+      "degraded_mode": "legacy_fallback"
+    },
+    {
+      "timestamp": "2026-03-16T15:13:56.221495+00:00",
+      "module_name": "M4 Research Risk Template",
+      "regime_version_id": "20260316T151347Z-neutral",
+      "episode_version_id": "20260316T151347Z-episode-episode_idle",
+      "source_tag": "derived",
+      "event_type": "execution_reference_zone_log",
+      "payload": {
+        "canonical_surface": "execution_reference_zone",
+        "canonical_contract_version": "m4.v1",
+        "canonical_path_used": true,
+        "compatibility_surfaces": [
+          "research_entry_zone"
+        ],
+        "compatibility_mapping_visible": true,
+        "fallback_state": "none",
+        "availability_status": "missing",
+        "freshness_status": "fresh",
+        "legality_state": "invalid",
+        "reason_codes": [
+          "missing_watchlist_zone",
+          "medium"
+        ],
+        "anomaly_flags": [],
+        "source_reference": "watchlist_item.entry_reference_zone_research",
+        "compatibility_mappings": {
+          "research_entry_zone_matches_zone_bounds": true
+        }
+      },
+      "error_code": null,
+      "degraded_mode": null
+    },
+    {
+      "timestamp": "2026-03-16T15:13:56.221495+00:00",
+      "module_name": "M5 Final Gatekeeping Engine",
+      "regime_version_id": "20260316T151347Z-neutral",
+      "episode_version_id": "20260316T151347Z-episode-episode_idle",
+      "source_tag": "derived",
+      "event_type": "gate_decision_log",
+      "payload": {
+        "canonical_surface": "gate_decision_contract",
+        "canonical_contract_version": "m5.v1",
+        "canonical_path_used": true,
+        "compatibility_surfaces": [
+          "gate_downgrade_rule_result",
+          "event_proximity_rule_result",
+          "reasons"
+        ],
+        "compatibility_mapping_visible": true,
+        "fallback_state": "none",
+        "availability_status": "red",
+        "freshness_status": null,
+        "legality_state": "blocked",
+        "reason_codes": [
+          "research_zone_missing",
+          "contract_too_close",
+          "watchlist_off",
+          "regime_neutral",
+          "trend_support=neutral",
+          "price_action_signal=conflict",
+          "event_proximity=far",
+          "expiry_proximity=too_close",
+          "deviation_measure_status=missing",
+          "execution_reference_zone_status=missing"
+        ],
+        "anomaly_flags": [],
+        "precedence_trace": [
+          "base_table=red/none",
+          "hard_blockers_override=red/none"
+        ]
+      },
+      "error_code": null,
+      "degraded_mode": "blocked"
+    },
+    {
+      "timestamp": "2026-03-16T15:13:56.221495+00:00",
+      "module_name": "Workflow Approval Binding",
+      "regime_version_id": "20260316T151347Z-neutral",
+      "episode_version_id": "20260316T151347Z-episode-episode_idle",
+      "source_tag": "workflow",
+      "event_type": "workflow_binding_log",
+      "payload": {
+        "canonical_surface": "workflow_contract",
+        "canonical_contract_version": "workflow.v1",
+        "canonical_path_used": true,
+        "compatibility_surfaces": [
+          "status",
+          "gate_approval",
+          "ticket_approval",
+          "execution_risk_ticket.status"
+        ],
+        "compatibility_mapping_visible": true,
+        "fallback_state": "none",
+        "availability_status": "waiting_gate_approval",
+        "freshness_status": null,
+        "legality_state": "legal",
+        "reason_codes": [],
+        "anomaly_flags": [],
+        "next_legal_actions": [
+          "gate_approve",
+          "gate_downgrade",
+          "gate_reject"
+        ],
+        "transition_trace": [
+          "entered:waiting_gate_approval"
+        ]
+      },
+      "error_code": null,
+      "degraded_mode": null
+    }
+  ],
+  "audit_trail": [
+    {
+      "recorded_at": "2026-03-16T15:13:56.221495+00:00",
+      "module": "M0 Data Adapter Layer",
+      "summary": "Standardized research and execution snapshots with explicit basis handling.",
+      "payload": {
+        "research_snapshot": {
+          "as_of": "2026-03-16T15:13:47.397157+00:00",
+          "eurusd_spot": 1.1494499999999999,
+          "fair_value_estimate": 0.95,
+          "ecb_ois_3m_change_bp": -0.009999999999998899,
+          "fed_ois_3m_change_bp": -0.15800000000001369,
+          "ecb_ois_1y_change_bp": -0.17000000000000348,
+          "fed_ois_1y_change_bp": 5.388999999999999,
+          "eu_2y_yield_bp": 2.3893500000000003,
+          "us_2y_yield_bp": 3.6910499999999997,
+          "eu_10y_yield_bp": 2.9345,
+          "us_10y_yield_bp": 4.2326,
+          "eurusd_realized_vol_pct": 5.820592678796528,
+          "eurusd_implied_vol_pct": 7.89,
+          "event_name": "Live market snapshot",
+          "hours_to_event": 999.0,
+          "event_bias": 0.0,
+          "notes": [
+            "fair_value_estimate sourced from manual research input = 0.9500.",
+            "Event metadata is using neutral live defaults because no event-calendar bridge is wired and no Event Override was provided.",
+            "Live EUR/USD spot, rates, and OIS snapshots were fetched from LSEG Workspace."
+          ],
+          "signal_object": "EUR/USD spot",
+          "source_tag": "LSEG",
+          "data_mode": "live",
+          "fetch_log": {
+            "adapter_name": "LsegWorkspaceAdapter",
+            "source_tag": "LSEG",
+            "requested_fields": [
+              "eurusd_spot",
+              "eu_2y_yield_bp",
+              "us_2y_yield_bp",
+              "eu_10y_yield_bp",
+              "us_10y_yield_bp",
+              "ecb_ois_3m_change_bp",
+              "fed_ois_3m_change_bp",
+              "ecb_ois_1y_change_bp",
+              "fed_ois_1y_change_bp",
+              "eurusd_realized_vol_pct",
+              "eurusd_implied_vol_pct",
+              "event_name",
+              "hours_to_event",
+              "event_bias",
+              "fair_value_estimate"
+            ],
+            "returned_fields": [
+              "eurusd_spot",
+              "fair_value_estimate",
+              "eu_2y_yield_bp",
+              "us_2y_yield_bp",
+              "eu_10y_yield_bp",
+              "us_10y_yield_bp",
+              "ecb_ois_3m_change_bp",
+              "fed_ois_3m_change_bp",
+              "ecb_ois_1y_change_bp",
+              "fed_ois_1y_change_bp",
+              "eurusd_realized_vol_pct",
+              "eurusd_implied_vol_pct"
+            ],
+            "missing_fields": [
+              "event_bias",
+              "event_name",
+              "hours_to_event"
+            ],
+            "as_of": "2026-03-16T15:13:47.397157+00:00",
+            "latency_seconds": 7.236436,
+            "mode": "live",
+            "event_override_applied": false,
+            "configured_eurusd_iv_ric": "EUR3MO=",
+            "manual_inputs": {
+              "fair_value_estimate": 0.95
+            }
+          },
+          "event_override": null,
+          "override_log": []
+        },
+        "execution_snapshot": {
+          "as_of": "2026-03-16T15:13:56.221495+00:00",
+          "front_contract": "6EH6",
+          "expiry": "2026-03-16",
+          "days_to_expiry": 0,
+          "bid": 1.15015,
+          "ask": 1.15015,
+          "last": 1.15015,
+          "bar_open": 1.15015,
+          "bar_high": 1.15015,
+          "bar_low": 1.15015,
+          "bar_close": 1.15015,
+          "session_vwap": 1.1456129693356043,
+          "notes": [
+            "Live execution snapshot from TWS 127.0.0.1:7496.",
+            "Resolved front contract = 6EH6.",
+            "IBKR quote feed did not provide a usable bid/ask snapshot in time; execution prices fell back to the latest historical bar close."
+          ],
+          "execution_object": "EUR futures front contract",
+          "source_tag": "IBKR",
+          "data_mode": "live",
+          "fetch_log": {
+            "adapter_name": "IBKRTwsAdapter",
+            "source_tag": "IBKR",
+            "requested_fields": [
+              "front_contract",
+              "expiry",
+              "days_to_expiry",
+              "bid",
+              "ask",
+              "last",
+              "bar_open",
+              "bar_high",
+              "bar_low",
+              "bar_close",
+              "session_vwap"
+            ],
+            "returned_fields": [
+              "front_contract",
+              "expiry",
+              "days_to_expiry",
+              "bid",
+              "ask",
+              "last",
+              "bar_open",
+              "bar_high",
+              "bar_low",
+              "bar_close",
+              "session_vwap"
+            ],
+            "missing_fields": [
+              "ask",
+              "bid",
+              "last"
+            ],
+            "as_of": "2026-03-16T15:13:56.221495+00:00",
+            "latency_seconds": 1.587806,
+            "mode": "live",
+            "ibkr_host": "127.0.0.1",
+            "ibkr_port": 7496
+          }
+        },
+        "signal_object": "EUR/USD spot",
+        "execution_object": "EUR futures front contract",
+        "signal_exec_basis": 0.000700000000000145,
+        "basis_deviation_flag": false,
+        "basis_threshold": 0.0015,
+        "research_stale": false,
+        "execution_stale": false,
+        "research_latency_minutes": 0.1470723,
+        "execution_latency_seconds": 0.0,
+        "runtime_mode": "live",
+        "m0_contract": {
+          "contract_version": "m0.v1",
+          "admission_status": "eligible",
+          "admission_eligible": true,
+          "blocker_status": "clear",
+          "blocker_code": null,
+          "blocker_reason": null,
+          "blocker_payload": null,
+          "freshness_status": "fresh",
+          "freshness_evidence": {
+            "research_status": "fresh",
+            "execution_status": "fresh",
+            "research_latency_minutes": 0.1470723,
+            "execution_latency_seconds": 0.0,
+            "research_stale_after_minutes": 180,
+            "execution_stale_after_seconds": 30
+          },
+          "provenance": {
+            "research_source_tag": "LSEG",
+            "execution_source_tag": "IBKR",
+            "research_data_mode": "live",
+            "execution_data_mode": "live",
+            "runtime_mode": "live",
+            "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+            "execution_as_of": "2026-03-16T15:13:56.221495+00:00",
+            "research_fetch_log_present": true,
+            "execution_fetch_log_present": true,
+            "research_fetch_adapter": "LsegWorkspaceAdapter",
+            "execution_fetch_adapter": "IBKRTwsAdapter",
+            "event_override_present": false,
+            "override_log_entries": 0,
+            "signal_exec_basis": 0.000700000000000145,
+            "basis_deviation_flag": false,
+            "basis_threshold": 0.0015
+          }
+        },
+        "snapshot_assembly_log": {
+          "adapter_name": "M0 Data Adapter Layer",
+          "signal_object": "EUR/USD spot",
+          "execution_object": "EUR futures front contract",
+          "signal_exec_basis": 0.000700000000000145,
+          "basis_deviation_flag": false,
+          "basis_threshold": 0.0015,
+          "research_stale": false,
+          "execution_stale": false,
+          "research_latency_minutes": 0.1470723,
+          "execution_latency_seconds": 0.0,
+          "mode": "live",
+          "m0_contract": {
+            "contract_version": "m0.v1",
+            "admission_status": "eligible",
+            "admission_eligible": true,
+            "blocker_status": "clear",
+            "blocker_code": null,
+            "blocker_reason": null,
+            "blocker_payload": null,
+            "freshness_status": "fresh",
+            "freshness_evidence": {
+              "research_status": "fresh",
+              "execution_status": "fresh",
+              "research_latency_minutes": 0.1470723,
+              "execution_latency_seconds": 0.0,
+              "research_stale_after_minutes": 180,
+              "execution_stale_after_seconds": 30
+            },
+            "provenance": {
+              "research_source_tag": "LSEG",
+              "execution_source_tag": "IBKR",
+              "research_data_mode": "live",
+              "execution_data_mode": "live",
+              "runtime_mode": "live",
+              "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+              "execution_as_of": "2026-03-16T15:13:56.221495+00:00",
+              "research_fetch_log_present": true,
+              "execution_fetch_log_present": true,
+              "research_fetch_adapter": "LsegWorkspaceAdapter",
+              "execution_fetch_adapter": "IBKRTwsAdapter",
+              "event_override_present": false,
+              "override_log_entries": 0,
+              "signal_exec_basis": 0.000700000000000145,
+              "basis_deviation_flag": false,
+              "basis_threshold": 0.0015
+            }
+          }
+        }
+      }
+    },
+    {
+      "recorded_at": "2026-03-16T15:13:56.221495+00:00",
+      "module": "M1 Driver Pack",
+      "summary": "Generated front-end, spread, curve, and vol driver pack.",
+      "payload": {
+        "eur_ois_slope": -0.16000000000000458,
+        "usd_ois_slope": 5.547000000000013,
+        "ois_slope_diff": -5.707000000000018,
+        "eu_us_2y_spread": -1.3016999999999994,
+        "eu_us_10y_spread": -1.2980999999999998,
+        "eu_curve_slope": 0.5451499999999996,
+        "us_curve_slope": 0.54155,
+        "curve_confirmation_flag": false,
+        "iv_complacency_flag": true,
+        "front_end_policy_driver": 0.0,
+        "curve_confirmation_driver": 0.0,
+        "long_end_relative_growth_driver": 0.0,
+        "volatility_complacency_driver": 1.0,
+        "driver_snapshot_summary": "OIS slope diff=-5.7bp; 10Y spread=-1.3bp; curve_confirmation=False; iv_complacency=True; evidence_strength=0.10.",
+        "driver_strength_score": 0.1,
+        "event_name": "Live market snapshot",
+        "event_window_active": false,
+        "reasons": [
+          "Front-end policy impulse=-2.7bp.",
+          "EU/US 2Y spread=-1.3bp; 10Y spread=-1.3bp.",
+          "EU curve slope=0.5bp; US curve slope=0.5bp.",
+          "Implied volatility is not pricing a stressed event window, which adds supportive evidence."
+        ],
+        "evidence_contract": {
+          "contract_version": "m1.v1",
+          "layer_role": "driver_evidence_layer",
+          "conclusion_ownership": "regime_episode_workflow_not_owned",
+          "evidence_inputs": {
+            "front_end_policy_impulse_bp": -2.705499999999994,
+            "eu_us_2y_spread_bp": -1.3016999999999994,
+            "eu_us_10y_spread_bp": -1.2980999999999998,
+            "eu_curve_slope_bp": 0.5451499999999996,
+            "us_curve_slope_bp": 0.54155,
+            "eurusd_realized_vol_pct": 5.820592678796528,
+            "eurusd_implied_vol_pct": 7.89,
+            "hours_to_event": 999.0
+          },
+          "normalized_evidence": {
+            "front_end_policy_driver": 0.0,
+            "curve_confirmation_driver": 0.0,
+            "long_end_relative_growth_driver": 0.0,
+            "volatility_complacency_driver": 1.0,
+            "curve_confirmation_flag": false,
+            "iv_complacency_flag": true,
+            "event_window_active": false
+          },
+          "aggregate_evidence_strength": 0.1,
+          "support_signals": [
+            "iv_complacency_flag"
+          ],
+          "weakness_signals": [
+            "front_end_policy_driver_weak",
+            "curve_confirmation_absent",
+            "long_end_relative_growth_driver_weak"
+          ],
+          "uncertainty_flags": [],
+          "legacy_semantic_leakage_fields": [
+            "driver_strength_score",
+            "front_end_alignment",
+            "curve_confirmation",
+            "euro_bearish_score"
+          ]
+        }
+      }
+    },
+    {
+      "recorded_at": "2026-03-16T15:13:56.221495+00:00",
+      "module": "M1.5 Regime Layer",
+      "summary": "Evaluated the research-layer short EUR macro regime without using realtime timing data.",
+      "payload": {
+        "regime_state": "neutral",
+        "regime_confidence": 0.15,
+        "regime_version_id": "20260316T151347Z-neutral",
+        "regime_start_time": "2026-03-16T15:13:47.397157+00:00",
+        "regime_half_life_hint": "2026-03-31T15:13:47.397157+00:00",
+        "regime_break_conditions": [
+          "Front-end policy differential stops favoring USD over EUR.",
+          "Curve and long-end confirmation stop supporting relative US resilience.",
+          "EUR/USD moves into a deeply undervalued location versus research fair value."
+        ],
+        "regime_refresh_reason": "The higher-level short EUR regime is no longer strong enough for favorable classification, but it is not invalidated. price_gap=0.1994; policy=0.00; curve=0.00; macro=0.00.",
+        "regime_summary_auto": "Regime=neutral; confidence=0.15; policy=0.00; curve=0.00; macro=0.00; fx_location=1.00.",
+        "regime_change_log": [
+          {
+            "recorded_at": "2026-03-16T15:13:47.397157+00:00",
+            "previous_regime_state": null,
+            "new_regime_state": "neutral",
+            "reason": "The higher-level short EUR regime is no longer strong enough for favorable classification, but it is not invalidated. price_gap=0.1994; policy=0.00; curve=0.00; macro=0.00."
+          }
+        ],
+        "previous_regime_state": null,
+        "decision_contract": {
+          "contract_version": "m1_5.v1",
+          "decision_owner": "m1_5_regime_layer",
+          "downstream_boundary": "episode_ticketability_not_owned",
+          "decision_state": "neutral",
+          "evidence_inputs": {
+            "eurusd_spot": 1.1494499999999999,
+            "fair_value_estimate": 0.95,
+            "price_gap": 0.1994499999999999,
+            "research_event_bias": 0.0,
+            "front_end_policy_impulse_bp": -2.705499999999994,
+            "m1_driver_strength_score": 0.1
+          },
+          "evidence_trace": {
+            "policy_score": 0.0,
+            "curve_score": 0.0,
+            "long_end_score": 0.0,
+            "macro_score": 0.0,
+            "fx_location_score": 1.0,
+            "event_window_active": false,
+            "m1_support_signals": [
+              "iv_complacency_flag"
+            ],
+            "m1_weakness_signals": [
+              "front_end_policy_driver_weak",
+              "curve_confirmation_absent",
+              "long_end_relative_growth_driver_weak"
+            ],
+            "m1_uncertainty_flags": []
+          },
+          "confidence_trace": {
+            "policy_weight": 0.35,
+            "curve_weight": 0.25,
+            "macro_weight": 0.25,
+            "fx_location_weight": 0.15,
+            "weighted_policy": 0.0,
+            "weighted_curve": 0.0,
+            "weighted_macro": 0.0,
+            "weighted_fx_location": 0.15,
+            "regime_confidence": 0.15,
+            "favorable_threshold": 0.6,
+            "invalid_threshold": 0.25
+          },
+          "ambiguity_flags": [
+            "neutral_regime_band"
+          ],
+          "insufficiency_flags": [],
+          "conflict_flags": [
+            "component_score_dispersion"
+          ],
+          "provenance": {
+            "research_source_tag": "LSEG",
+            "research_data_mode": "live",
+            "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+            "m0_contract_version": "m0.v1",
+            "m1_contract_version": "m1.v1",
+            "execution_not_used": true,
+            "regime_layer_enabled": true
+          },
+          "legacy_presentation_fields": [
+            "regime_refresh_reason",
+            "regime_summary_auto",
+            "regime_change_log"
+          ]
+        }
+      }
+    },
+    {
+      "recorded_at": "2026-03-16T15:13:56.221495+00:00",
+      "module": "M2 Episode State Machine",
+      "summary": "Updated the current tradable episode under the active regime.",
+      "payload": {
+        "episode_state": "EPISODE_IDLE",
+        "episode_status": "idle",
+        "dominant_driver": "volatility_complacency_driver",
+        "dominant_driver_confidence": 1.0,
+        "next_catalyst": "Live market snapshot",
+        "episode_version_id": "20260316T151347Z-episode-episode_idle",
+        "episode_expiry_hint": "2026-03-19T15:13:47.397157+00:00",
+        "state_transition_reason": "The higher-level regime is neutral, so no active short EUR episode is open.",
+        "episode_parent_regime_id": "20260316T151347Z-neutral",
+        "state_transition_log": [
+          {
+            "event_type": "episode_state_transition_log",
+            "recorded_at": "2026-03-16T15:13:47.397157+00:00",
+            "previous_state": null,
+            "inferred_state": "EPISODE_IDLE",
+            "new_state": "EPISODE_IDLE",
+            "reason": "The higher-level regime is neutral, so no active short EUR episode is open.",
+            "transition_legal": true,
+            "transition_rule_applied": "initial_inference",
+            "reseed_eligible": false,
+            "ticketable_state": false,
+            "downstream_permission": {
+              "observable": true,
+              "draftable": false,
+              "ticketable": false
+            },
+            "episode_parent_regime_id": "20260316T151347Z-neutral",
+            "reseed_event_type": null
+          }
+        ],
+        "episode_reseed_eligible": false,
+        "episode_reseed_reason": null,
+        "override_applied": false,
+        "previous_state": null,
+        "inferred_state": "EPISODE_IDLE",
+        "transition_legal": true,
+        "transition_rule_applied": "initial_inference",
+        "downstream_permission": {
+          "observable": true,
+          "draftable": false,
+          "ticketable": false
+        },
+        "ticketable_state": false
+      }
+    },
+    {
+      "recorded_at": "2026-03-16T15:13:56.221495+00:00",
+      "module": "M3 Mispricing & Watchlist Engine",
+      "summary": "Mapped regime-aware and episode-aware driver alignment into a mispricing window watchlist.",
+      "payload": {
+        "fair_value_proxy": 0.95,
+        "price_vs_signal_gap": 0.1994499999999999,
+        "mispricing_score": 0.535,
+        "mispricing_entry_threshold": 0.01,
+        "mispricing_exit_threshold": 0.004,
+        "watchlist_time_decay": "off remains off until a new regime-aware mispricing window is detected.",
+        "watchlist_status": "off",
+        "entry_reference_zone_research": null,
+        "watchlist_note_auto": "ValuationMode=legacy_manual_fallback; ValuationAvailability=fallback; FallbackTriggered=true; RegimeAlignment=mixed; EpisodeAlignment=not_aligned; Divergence=large; IV=support; Watchlist=off.",
+        "regime_alignment_state": "mixed",
+        "episode_alignment_state": "not_aligned",
+        "divergence_state": "large",
+        "iv_state": "support",
+        "tactical_fair_value_proxy": {
+          "contract_version": "m3.v1",
+          "proxy_value": 0.95,
+          "valuation_mode": "legacy_manual_fallback",
+          "availability_status": "fallback",
+          "freshness_status": "fresh",
+          "fallback_triggered": true,
+          "source_reference": "research_snapshot.fetch_log.manual_inputs.fair_value_estimate",
+          "derivation_note": "M3 tactical fair value proxy fell back to the legacy manual scalar fair value input.",
+          "provenance": {
+            "research_source_tag": "LSEG",
+            "research_data_mode": "live",
+            "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+            "research_fetch_log_present": true,
+            "manual_fair_value_detected": true,
+            "m0_contract_version": "m0.v1",
+            "manual_fair_value_estimate": 0.95
+          }
+        },
+        "window_generation_reason": null,
+        "window_decay_reason": null,
+        "window_reseed_flag": false,
+        "reasons": [
+          "Tactical fair value proxy mode=legacy_manual_fallback; availability=fallback; source=research_snapshot.fetch_log.manual_inputs.fair_value_estimate.",
+          "Fair value proxy=0.9500; gap=0.1994.",
+          "Mispricing score=0.54.",
+          "off remains off until a new regime-aware mispricing window is detected.",
+          "Legacy manual fair_value_estimate fallback was used to populate the tactical proxy."
+        ]
+      }
+    },
+    {
+      "recorded_at": "2026-03-16T15:13:56.221495+00:00",
+      "module": "M4 Research Risk Template",
+      "summary": "Prepared research-layer entry zone with regime, episode, and event invalidations.",
+      "payload": {
+        "research_entry_zone": null,
+        "research_invalidation_price": 1.1561933702496656,
+        "research_invalidation": "Invalidate the research setup if EUR/USD spot trades above 1.1562.",
+        "episode_invalidation": "Invalidate the current episode if front-end repricing and curve confirmation stop supporting the live short EUR window.",
+        "regime_invalidation": "Invalidate the higher-level regime if research-layer policy, curve, and macro confirmation no longer support a persistent short EUR bias.",
+        "event_invalidation": "Invalidate if the Live market snapshot path no longer matches the episode interpretation.",
+        "research_soft_target": 0.95,
+        "ticket_validity_window": {
+          "start": "2026-03-16T15:13:47.397157+00:00",
+          "end": "2026-03-19T15:13:47.397157+00:00"
+        },
+        "research_rr_estimate": 29.57719843573558,
+        "event_risk_note": "Next catalyst=Live market snapshot; hours_to_event=999.0; regime=neutral; episode=EPISODE_IDLE; zone_mode=missing_watchlist_zone; zone_availability=missing.",
+        "draft_confidence": "medium",
+        "is_valid": false,
+        "execution_reference_zone": {
+          "contract_version": "m4.v1",
+          "zone_bounds": null,
+          "availability_status": "missing",
+          "freshness_status": "fresh",
+          "derivation_mode": "missing_watchlist_zone",
+          "legacy_mapping_applied": false,
+          "source_reference": "watchlist_item.entry_reference_zone_research",
+          "derivation_note": "M4 did not receive a research entry zone from M3, so execution reference remains explicit missingness.",
+          "provenance": {
+            "research_source_tag": "LSEG",
+            "research_data_mode": "live",
+            "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+            "watchlist_status": "off",
+            "m3_tactical_proxy_contract_version": "m3.v1",
+            "m3_tactical_proxy_mode": "legacy_manual_fallback",
+            "m3_tactical_proxy_value": 0.95
+          }
+        },
+        "notes": [
+          "watchlist_status=off",
+          "execution_reference_zone=missing; legacy_mapping_applied=false",
+          "Research template remains research-layer only and must be rechecked in M5."
+        ]
+      }
+    },
+    {
+      "recorded_at": "2026-03-16T15:13:56.221495+00:00",
+      "module": "M5 Final Gatekeeping Engine",
+      "summary": "Applied timing gate rule table to realtime execution data.",
+      "payload": {
+        "ta_signal": "neutral",
+        "price_action_signal": "conflict",
+        "live_vs_research_deviation": null,
+        "gate_downgrade_rule_result": "regime_neutral,research_zone_missing,contract_too_close,watchlist_off",
+        "event_proximity_rule_result": "far",
+        "overall_gate": "red",
+        "suggested_tier": "none",
+        "gate_conflict_flag": true,
+        "final_gate_note_auto": "Regime=neutral; Episode=EPISODE_IDLE; Trend=neutral; Deviation=large; Event=far; Expiry=too_close; Gate=red; Tier=none.",
+        "trend_support_state": "neutral",
+        "deviation_state": "large",
+        "event_proximity_state": "far",
+        "expiry_proximity_state": "too_close",
+        "decision_contract": {
+          "contract_version": "m5.v1",
+          "decision_owner": "m5_final_gatekeeping",
+          "blocker_reasons": [
+            "research_zone_missing",
+            "contract_too_close",
+            "watchlist_off"
+          ],
+          "downgrade_reasons": [
+            "regime_neutral"
+          ],
+          "informational_annotations": [
+            "trend_support=neutral",
+            "price_action_signal=conflict",
+            "event_proximity=far",
+            "expiry_proximity=too_close",
+            "deviation_measure_status=missing",
+            "execution_reference_zone_status=missing"
+          ],
+          "anomaly_flags": [],
+          "precedence_trace": [
+            "base_table=red/none",
+            "hard_blockers_override=red/none"
+          ],
+          "deviation_measure_status": "missing",
+          "base_gate": "red",
+          "base_tier": "none",
+          "final_gate": "red",
+          "final_tier": "none",
+          "legacy_fields_retained": [
+            "gate_downgrade_rule_result",
+            "event_proximity_rule_result",
+            "reasons"
+          ]
+        },
+        "reasons": [
+          "live_vs_research_deviation=unavailable",
+          "execution_spread=0.00000",
+          "episode_state=EPISODE_IDLE",
+          "regime_state=neutral",
+          "informational_annotations=trend_support=neutral,price_action_signal=conflict,event_proximity=far,expiry_proximity=too_close,deviation_measure_status=missing,execution_reference_zone_status=missing",
+          "downgrade_reasons=regime_neutral",
+          "blocker_reasons=research_zone_missing,contract_too_close,watchlist_off",
+          "precedence_trace=base_table=red/none,hard_blockers_override=red/none"
+        ],
+        "manual_gate_required": true
+      }
+    },
+    {
+      "recorded_at": "2026-03-16T15:13:56.221495+00:00",
+      "module": "Workflow Approval Binding",
+      "summary": "Resolved workflow approval-state legality and resulting status.",
+      "payload": {
+        "contract_version": "workflow.v1",
+        "workflow_owner": "short_eur_workflow_engine",
+        "current_state": "waiting_gate_approval",
+        "next_legal_actions": [
+          "gate_approve",
+          "gate_downgrade",
+          "gate_reject"
+        ],
+        "legal_action_matrix": [
+          [
+            "waiting_gate_approval",
+            [
+              "gate_approve",
+              "gate_downgrade",
+              "gate_reject"
+            ]
+          ],
+          [
+            "waiting_ticket_approval",
+            [
+              "ticket_approve",
+              "ticket_reject"
+            ]
+          ],
+          [
+            "ready_for_execution",
+            []
+          ],
+          [
+            "rejected",
+            []
+          ]
+        ],
+        "applied_actions": [],
+        "illegal_action_attempts": [],
+        "transition_trace": [
+          "entered:waiting_gate_approval"
+        ],
+        "rejection_reason": null,
+        "legacy_fields_retained": [
+          "status",
+          "gate_approval",
+          "ticket_approval",
+          "execution_risk_ticket.status"
+        ]
+      }
+    }
+  ],
+  "stage_snapshots": {
+    "M0 Data Adapter Layer": {
+      "research_snapshot": {
+        "as_of": "2026-03-16T15:13:47.397157+00:00",
+        "eurusd_spot": 1.1494499999999999,
+        "fair_value_estimate": 0.95,
+        "ecb_ois_3m_change_bp": -0.009999999999998899,
+        "fed_ois_3m_change_bp": -0.15800000000001369,
+        "ecb_ois_1y_change_bp": -0.17000000000000348,
+        "fed_ois_1y_change_bp": 5.388999999999999,
+        "eu_2y_yield_bp": 2.3893500000000003,
+        "us_2y_yield_bp": 3.6910499999999997,
+        "eu_10y_yield_bp": 2.9345,
+        "us_10y_yield_bp": 4.2326,
+        "eurusd_realized_vol_pct": 5.820592678796528,
+        "eurusd_implied_vol_pct": 7.89,
+        "event_name": "Live market snapshot",
+        "hours_to_event": 999.0,
+        "event_bias": 0.0,
+        "notes": [
+          "fair_value_estimate sourced from manual research input = 0.9500.",
+          "Event metadata is using neutral live defaults because no event-calendar bridge is wired and no Event Override was provided.",
+          "Live EUR/USD spot, rates, and OIS snapshots were fetched from LSEG Workspace."
+        ],
+        "signal_object": "EUR/USD spot",
+        "source_tag": "LSEG",
+        "data_mode": "live",
+        "fetch_log": {
+          "adapter_name": "LsegWorkspaceAdapter",
+          "source_tag": "LSEG",
+          "requested_fields": [
+            "eurusd_spot",
+            "eu_2y_yield_bp",
+            "us_2y_yield_bp",
+            "eu_10y_yield_bp",
+            "us_10y_yield_bp",
+            "ecb_ois_3m_change_bp",
+            "fed_ois_3m_change_bp",
+            "ecb_ois_1y_change_bp",
+            "fed_ois_1y_change_bp",
+            "eurusd_realized_vol_pct",
+            "eurusd_implied_vol_pct",
+            "event_name",
+            "hours_to_event",
+            "event_bias",
+            "fair_value_estimate"
+          ],
+          "returned_fields": [
+            "eurusd_spot",
+            "fair_value_estimate",
+            "eu_2y_yield_bp",
+            "us_2y_yield_bp",
+            "eu_10y_yield_bp",
+            "us_10y_yield_bp",
+            "ecb_ois_3m_change_bp",
+            "fed_ois_3m_change_bp",
+            "ecb_ois_1y_change_bp",
+            "fed_ois_1y_change_bp",
+            "eurusd_realized_vol_pct",
+            "eurusd_implied_vol_pct"
+          ],
+          "missing_fields": [
+            "event_bias",
+            "event_name",
+            "hours_to_event"
+          ],
+          "as_of": "2026-03-16T15:13:47.397157+00:00",
+          "latency_seconds": 7.236436,
+          "mode": "live",
+          "event_override_applied": false,
+          "configured_eurusd_iv_ric": "EUR3MO=",
+          "manual_inputs": {
+            "fair_value_estimate": 0.95
+          }
+        },
+        "event_override": null,
+        "override_log": []
+      },
+      "execution_snapshot": {
+        "as_of": "2026-03-16T15:13:56.221495+00:00",
+        "front_contract": "6EH6",
+        "expiry": "2026-03-16",
+        "days_to_expiry": 0,
+        "bid": 1.15015,
+        "ask": 1.15015,
+        "last": 1.15015,
+        "bar_open": 1.15015,
+        "bar_high": 1.15015,
+        "bar_low": 1.15015,
+        "bar_close": 1.15015,
+        "session_vwap": 1.1456129693356043,
+        "notes": [
+          "Live execution snapshot from TWS 127.0.0.1:7496.",
+          "Resolved front contract = 6EH6.",
+          "IBKR quote feed did not provide a usable bid/ask snapshot in time; execution prices fell back to the latest historical bar close."
+        ],
+        "execution_object": "EUR futures front contract",
+        "source_tag": "IBKR",
+        "data_mode": "live",
+        "fetch_log": {
+          "adapter_name": "IBKRTwsAdapter",
+          "source_tag": "IBKR",
+          "requested_fields": [
+            "front_contract",
+            "expiry",
+            "days_to_expiry",
+            "bid",
+            "ask",
+            "last",
+            "bar_open",
+            "bar_high",
+            "bar_low",
+            "bar_close",
+            "session_vwap"
+          ],
+          "returned_fields": [
+            "front_contract",
+            "expiry",
+            "days_to_expiry",
+            "bid",
+            "ask",
+            "last",
+            "bar_open",
+            "bar_high",
+            "bar_low",
+            "bar_close",
+            "session_vwap"
+          ],
+          "missing_fields": [
+            "ask",
+            "bid",
+            "last"
+          ],
+          "as_of": "2026-03-16T15:13:56.221495+00:00",
+          "latency_seconds": 1.587806,
+          "mode": "live",
+          "ibkr_host": "127.0.0.1",
+          "ibkr_port": 7496
+        }
+      },
+      "signal_object": "EUR/USD spot",
+      "execution_object": "EUR futures front contract",
+      "signal_exec_basis": 0.000700000000000145,
+      "basis_deviation_flag": false,
+      "basis_threshold": 0.0015,
+      "research_stale": false,
+      "execution_stale": false,
+      "research_latency_minutes": 0.1470723,
+      "execution_latency_seconds": 0.0,
+      "runtime_mode": "live",
+      "m0_contract": {
+        "contract_version": "m0.v1",
+        "admission_status": "eligible",
+        "admission_eligible": true,
+        "blocker_status": "clear",
+        "blocker_code": null,
+        "blocker_reason": null,
+        "blocker_payload": null,
+        "freshness_status": "fresh",
+        "freshness_evidence": {
+          "research_status": "fresh",
+          "execution_status": "fresh",
+          "research_latency_minutes": 0.1470723,
+          "execution_latency_seconds": 0.0,
+          "research_stale_after_minutes": 180,
+          "execution_stale_after_seconds": 30
+        },
+        "provenance": {
+          "research_source_tag": "LSEG",
+          "execution_source_tag": "IBKR",
+          "research_data_mode": "live",
+          "execution_data_mode": "live",
+          "runtime_mode": "live",
+          "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+          "execution_as_of": "2026-03-16T15:13:56.221495+00:00",
+          "research_fetch_log_present": true,
+          "execution_fetch_log_present": true,
+          "research_fetch_adapter": "LsegWorkspaceAdapter",
+          "execution_fetch_adapter": "IBKRTwsAdapter",
+          "event_override_present": false,
+          "override_log_entries": 0,
+          "signal_exec_basis": 0.000700000000000145,
+          "basis_deviation_flag": false,
+          "basis_threshold": 0.0015
+        }
+      },
+      "snapshot_assembly_log": {
+        "adapter_name": "M0 Data Adapter Layer",
+        "signal_object": "EUR/USD spot",
+        "execution_object": "EUR futures front contract",
+        "signal_exec_basis": 0.000700000000000145,
+        "basis_deviation_flag": false,
+        "basis_threshold": 0.0015,
+        "research_stale": false,
+        "execution_stale": false,
+        "research_latency_minutes": 0.1470723,
+        "execution_latency_seconds": 0.0,
+        "mode": "live",
+        "m0_contract": {
+          "contract_version": "m0.v1",
+          "admission_status": "eligible",
+          "admission_eligible": true,
+          "blocker_status": "clear",
+          "blocker_code": null,
+          "blocker_reason": null,
+          "blocker_payload": null,
+          "freshness_status": "fresh",
+          "freshness_evidence": {
+            "research_status": "fresh",
+            "execution_status": "fresh",
+            "research_latency_minutes": 0.1470723,
+            "execution_latency_seconds": 0.0,
+            "research_stale_after_minutes": 180,
+            "execution_stale_after_seconds": 30
+          },
+          "provenance": {
+            "research_source_tag": "LSEG",
+            "execution_source_tag": "IBKR",
+            "research_data_mode": "live",
+            "execution_data_mode": "live",
+            "runtime_mode": "live",
+            "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+            "execution_as_of": "2026-03-16T15:13:56.221495+00:00",
+            "research_fetch_log_present": true,
+            "execution_fetch_log_present": true,
+            "research_fetch_adapter": "LsegWorkspaceAdapter",
+            "execution_fetch_adapter": "IBKRTwsAdapter",
+            "event_override_present": false,
+            "override_log_entries": 0,
+            "signal_exec_basis": 0.000700000000000145,
+            "basis_deviation_flag": false,
+            "basis_threshold": 0.0015
+          }
+        }
+      }
+    },
+    "M1 Driver Pack": {
+      "eur_ois_slope": -0.16000000000000458,
+      "usd_ois_slope": 5.547000000000013,
+      "ois_slope_diff": -5.707000000000018,
+      "eu_us_2y_spread": -1.3016999999999994,
+      "eu_us_10y_spread": -1.2980999999999998,
+      "eu_curve_slope": 0.5451499999999996,
+      "us_curve_slope": 0.54155,
+      "curve_confirmation_flag": false,
+      "iv_complacency_flag": true,
+      "front_end_policy_driver": 0.0,
+      "curve_confirmation_driver": 0.0,
+      "long_end_relative_growth_driver": 0.0,
+      "volatility_complacency_driver": 1.0,
+      "driver_snapshot_summary": "OIS slope diff=-5.7bp; 10Y spread=-1.3bp; curve_confirmation=False; iv_complacency=True; evidence_strength=0.10.",
+      "driver_strength_score": 0.1,
+      "event_name": "Live market snapshot",
+      "event_window_active": false,
+      "reasons": [
+        "Front-end policy impulse=-2.7bp.",
+        "EU/US 2Y spread=-1.3bp; 10Y spread=-1.3bp.",
+        "EU curve slope=0.5bp; US curve slope=0.5bp.",
+        "Implied volatility is not pricing a stressed event window, which adds supportive evidence."
+      ],
+      "evidence_contract": {
+        "contract_version": "m1.v1",
+        "layer_role": "driver_evidence_layer",
+        "conclusion_ownership": "regime_episode_workflow_not_owned",
+        "evidence_inputs": {
+          "front_end_policy_impulse_bp": -2.705499999999994,
+          "eu_us_2y_spread_bp": -1.3016999999999994,
+          "eu_us_10y_spread_bp": -1.2980999999999998,
+          "eu_curve_slope_bp": 0.5451499999999996,
+          "us_curve_slope_bp": 0.54155,
+          "eurusd_realized_vol_pct": 5.820592678796528,
+          "eurusd_implied_vol_pct": 7.89,
+          "hours_to_event": 999.0
+        },
+        "normalized_evidence": {
+          "front_end_policy_driver": 0.0,
+          "curve_confirmation_driver": 0.0,
+          "long_end_relative_growth_driver": 0.0,
+          "volatility_complacency_driver": 1.0,
+          "curve_confirmation_flag": false,
+          "iv_complacency_flag": true,
+          "event_window_active": false
+        },
+        "aggregate_evidence_strength": 0.1,
+        "support_signals": [
+          "iv_complacency_flag"
+        ],
+        "weakness_signals": [
+          "front_end_policy_driver_weak",
+          "curve_confirmation_absent",
+          "long_end_relative_growth_driver_weak"
+        ],
+        "uncertainty_flags": [],
+        "legacy_semantic_leakage_fields": [
+          "driver_strength_score",
+          "front_end_alignment",
+          "curve_confirmation",
+          "euro_bearish_score"
+        ]
+      }
+    },
+    "M1.5 Regime Layer": {
+      "regime_state": "neutral",
+      "regime_confidence": 0.15,
+      "regime_version_id": "20260316T151347Z-neutral",
+      "regime_start_time": "2026-03-16T15:13:47.397157+00:00",
+      "regime_half_life_hint": "2026-03-31T15:13:47.397157+00:00",
+      "regime_break_conditions": [
+        "Front-end policy differential stops favoring USD over EUR.",
+        "Curve and long-end confirmation stop supporting relative US resilience.",
+        "EUR/USD moves into a deeply undervalued location versus research fair value."
+      ],
+      "regime_refresh_reason": "The higher-level short EUR regime is no longer strong enough for favorable classification, but it is not invalidated. price_gap=0.1994; policy=0.00; curve=0.00; macro=0.00.",
+      "regime_summary_auto": "Regime=neutral; confidence=0.15; policy=0.00; curve=0.00; macro=0.00; fx_location=1.00.",
+      "regime_change_log": [
+        {
+          "recorded_at": "2026-03-16T15:13:47.397157+00:00",
+          "previous_regime_state": null,
+          "new_regime_state": "neutral",
+          "reason": "The higher-level short EUR regime is no longer strong enough for favorable classification, but it is not invalidated. price_gap=0.1994; policy=0.00; curve=0.00; macro=0.00."
+        }
+      ],
+      "previous_regime_state": null,
+      "decision_contract": {
+        "contract_version": "m1_5.v1",
+        "decision_owner": "m1_5_regime_layer",
+        "downstream_boundary": "episode_ticketability_not_owned",
+        "decision_state": "neutral",
+        "evidence_inputs": {
+          "eurusd_spot": 1.1494499999999999,
+          "fair_value_estimate": 0.95,
+          "price_gap": 0.1994499999999999,
+          "research_event_bias": 0.0,
+          "front_end_policy_impulse_bp": -2.705499999999994,
+          "m1_driver_strength_score": 0.1
+        },
+        "evidence_trace": {
+          "policy_score": 0.0,
+          "curve_score": 0.0,
+          "long_end_score": 0.0,
+          "macro_score": 0.0,
+          "fx_location_score": 1.0,
+          "event_window_active": false,
+          "m1_support_signals": [
+            "iv_complacency_flag"
+          ],
+          "m1_weakness_signals": [
+            "front_end_policy_driver_weak",
+            "curve_confirmation_absent",
+            "long_end_relative_growth_driver_weak"
+          ],
+          "m1_uncertainty_flags": []
+        },
+        "confidence_trace": {
+          "policy_weight": 0.35,
+          "curve_weight": 0.25,
+          "macro_weight": 0.25,
+          "fx_location_weight": 0.15,
+          "weighted_policy": 0.0,
+          "weighted_curve": 0.0,
+          "weighted_macro": 0.0,
+          "weighted_fx_location": 0.15,
+          "regime_confidence": 0.15,
+          "favorable_threshold": 0.6,
+          "invalid_threshold": 0.25
+        },
+        "ambiguity_flags": [
+          "neutral_regime_band"
+        ],
+        "insufficiency_flags": [],
+        "conflict_flags": [
+          "component_score_dispersion"
+        ],
+        "provenance": {
+          "research_source_tag": "LSEG",
+          "research_data_mode": "live",
+          "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+          "m0_contract_version": "m0.v1",
+          "m1_contract_version": "m1.v1",
+          "execution_not_used": true,
+          "regime_layer_enabled": true
+        },
+        "legacy_presentation_fields": [
+          "regime_refresh_reason",
+          "regime_summary_auto",
+          "regime_change_log"
+        ]
+      }
+    },
+    "M2 Episode State Machine": {
+      "episode_state": "EPISODE_IDLE",
+      "episode_status": "idle",
+      "dominant_driver": "volatility_complacency_driver",
+      "dominant_driver_confidence": 1.0,
+      "next_catalyst": "Live market snapshot",
+      "episode_version_id": "20260316T151347Z-episode-episode_idle",
+      "episode_expiry_hint": "2026-03-19T15:13:47.397157+00:00",
+      "state_transition_reason": "The higher-level regime is neutral, so no active short EUR episode is open.",
+      "episode_parent_regime_id": "20260316T151347Z-neutral",
+      "state_transition_log": [
+        {
+          "event_type": "episode_state_transition_log",
+          "recorded_at": "2026-03-16T15:13:47.397157+00:00",
+          "previous_state": null,
+          "inferred_state": "EPISODE_IDLE",
+          "new_state": "EPISODE_IDLE",
+          "reason": "The higher-level regime is neutral, so no active short EUR episode is open.",
+          "transition_legal": true,
+          "transition_rule_applied": "initial_inference",
+          "reseed_eligible": false,
+          "ticketable_state": false,
+          "downstream_permission": {
+            "observable": true,
+            "draftable": false,
+            "ticketable": false
+          },
+          "episode_parent_regime_id": "20260316T151347Z-neutral",
+          "reseed_event_type": null
+        }
+      ],
+      "episode_reseed_eligible": false,
+      "episode_reseed_reason": null,
+      "override_applied": false,
+      "previous_state": null,
+      "inferred_state": "EPISODE_IDLE",
+      "transition_legal": true,
+      "transition_rule_applied": "initial_inference",
+      "downstream_permission": {
+        "observable": true,
+        "draftable": false,
+        "ticketable": false
+      },
+      "ticketable_state": false
+    },
+    "M3 Mispricing & Watchlist Engine": {
+      "fair_value_proxy": 0.95,
+      "price_vs_signal_gap": 0.1994499999999999,
+      "mispricing_score": 0.535,
+      "mispricing_entry_threshold": 0.01,
+      "mispricing_exit_threshold": 0.004,
+      "watchlist_time_decay": "off remains off until a new regime-aware mispricing window is detected.",
+      "watchlist_status": "off",
+      "entry_reference_zone_research": null,
+      "watchlist_note_auto": "ValuationMode=legacy_manual_fallback; ValuationAvailability=fallback; FallbackTriggered=true; RegimeAlignment=mixed; EpisodeAlignment=not_aligned; Divergence=large; IV=support; Watchlist=off.",
+      "regime_alignment_state": "mixed",
+      "episode_alignment_state": "not_aligned",
+      "divergence_state": "large",
+      "iv_state": "support",
+      "tactical_fair_value_proxy": {
+        "contract_version": "m3.v1",
+        "proxy_value": 0.95,
+        "valuation_mode": "legacy_manual_fallback",
+        "availability_status": "fallback",
+        "freshness_status": "fresh",
+        "fallback_triggered": true,
+        "source_reference": "research_snapshot.fetch_log.manual_inputs.fair_value_estimate",
+        "derivation_note": "M3 tactical fair value proxy fell back to the legacy manual scalar fair value input.",
+        "provenance": {
+          "research_source_tag": "LSEG",
+          "research_data_mode": "live",
+          "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+          "research_fetch_log_present": true,
+          "manual_fair_value_detected": true,
+          "m0_contract_version": "m0.v1",
+          "manual_fair_value_estimate": 0.95
+        }
+      },
+      "window_generation_reason": null,
+      "window_decay_reason": null,
+      "window_reseed_flag": false,
+      "reasons": [
+        "Tactical fair value proxy mode=legacy_manual_fallback; availability=fallback; source=research_snapshot.fetch_log.manual_inputs.fair_value_estimate.",
+        "Fair value proxy=0.9500; gap=0.1994.",
+        "Mispricing score=0.54.",
+        "off remains off until a new regime-aware mispricing window is detected.",
+        "Legacy manual fair_value_estimate fallback was used to populate the tactical proxy."
+      ]
+    },
+    "M4 Research Risk Template": {
+      "research_entry_zone": null,
+      "research_invalidation_price": 1.1561933702496656,
+      "research_invalidation": "Invalidate the research setup if EUR/USD spot trades above 1.1562.",
+      "episode_invalidation": "Invalidate the current episode if front-end repricing and curve confirmation stop supporting the live short EUR window.",
+      "regime_invalidation": "Invalidate the higher-level regime if research-layer policy, curve, and macro confirmation no longer support a persistent short EUR bias.",
+      "event_invalidation": "Invalidate if the Live market snapshot path no longer matches the episode interpretation.",
+      "research_soft_target": 0.95,
+      "ticket_validity_window": {
+        "start": "2026-03-16T15:13:47.397157+00:00",
+        "end": "2026-03-19T15:13:47.397157+00:00"
+      },
+      "research_rr_estimate": 29.57719843573558,
+      "event_risk_note": "Next catalyst=Live market snapshot; hours_to_event=999.0; regime=neutral; episode=EPISODE_IDLE; zone_mode=missing_watchlist_zone; zone_availability=missing.",
+      "draft_confidence": "medium",
+      "is_valid": false,
+      "execution_reference_zone": {
+        "contract_version": "m4.v1",
+        "zone_bounds": null,
+        "availability_status": "missing",
+        "freshness_status": "fresh",
+        "derivation_mode": "missing_watchlist_zone",
+        "legacy_mapping_applied": false,
+        "source_reference": "watchlist_item.entry_reference_zone_research",
+        "derivation_note": "M4 did not receive a research entry zone from M3, so execution reference remains explicit missingness.",
+        "provenance": {
+          "research_source_tag": "LSEG",
+          "research_data_mode": "live",
+          "research_as_of": "2026-03-16T15:13:47.397157+00:00",
+          "watchlist_status": "off",
+          "m3_tactical_proxy_contract_version": "m3.v1",
+          "m3_tactical_proxy_mode": "legacy_manual_fallback",
+          "m3_tactical_proxy_value": 0.95
+        }
+      },
+      "notes": [
+        "watchlist_status=off",
+        "execution_reference_zone=missing; legacy_mapping_applied=false",
+        "Research template remains research-layer only and must be rechecked in M5."
+      ]
+    },
+    "M5 Final Gatekeeping Engine": {
+      "ta_signal": "neutral",
+      "price_action_signal": "conflict",
+      "live_vs_research_deviation": null,
+      "gate_downgrade_rule_result": "regime_neutral,research_zone_missing,contract_too_close,watchlist_off",
+      "event_proximity_rule_result": "far",
+      "overall_gate": "red",
+      "suggested_tier": "none",
+      "gate_conflict_flag": true,
+      "final_gate_note_auto": "Regime=neutral; Episode=EPISODE_IDLE; Trend=neutral; Deviation=large; Event=far; Expiry=too_close; Gate=red; Tier=none.",
+      "trend_support_state": "neutral",
+      "deviation_state": "large",
+      "event_proximity_state": "far",
+      "expiry_proximity_state": "too_close",
+      "decision_contract": {
+        "contract_version": "m5.v1",
+        "decision_owner": "m5_final_gatekeeping",
+        "blocker_reasons": [
+          "research_zone_missing",
+          "contract_too_close",
+          "watchlist_off"
+        ],
+        "downgrade_reasons": [
+          "regime_neutral"
+        ],
+        "informational_annotations": [
+          "trend_support=neutral",
+          "price_action_signal=conflict",
+          "event_proximity=far",
+          "expiry_proximity=too_close",
+          "deviation_measure_status=missing",
+          "execution_reference_zone_status=missing"
+        ],
+        "anomaly_flags": [],
+        "precedence_trace": [
+          "base_table=red/none",
+          "hard_blockers_override=red/none"
+        ],
+        "deviation_measure_status": "missing",
+        "base_gate": "red",
+        "base_tier": "none",
+        "final_gate": "red",
+        "final_tier": "none",
+        "legacy_fields_retained": [
+          "gate_downgrade_rule_result",
+          "event_proximity_rule_result",
+          "reasons"
+        ]
+      },
+      "reasons": [
+        "live_vs_research_deviation=unavailable",
+        "execution_spread=0.00000",
+        "episode_state=EPISODE_IDLE",
+        "regime_state=neutral",
+        "informational_annotations=trend_support=neutral,price_action_signal=conflict,event_proximity=far,expiry_proximity=too_close,deviation_measure_status=missing,execution_reference_zone_status=missing",
+        "downgrade_reasons=regime_neutral",
+        "blocker_reasons=research_zone_missing,contract_too_close,watchlist_off",
+        "precedence_trace=base_table=red/none,hard_blockers_override=red/none"
+      ],
+      "manual_gate_required": true
+    },
+    "Workflow Approval Binding": {
+      "contract_version": "workflow.v1",
+      "workflow_owner": "short_eur_workflow_engine",
+      "current_state": "waiting_gate_approval",
+      "next_legal_actions": [
+        "gate_approve",
+        "gate_downgrade",
+        "gate_reject"
+      ],
+      "legal_action_matrix": [
+        [
+          "waiting_gate_approval",
+          [
+            "gate_approve",
+            "gate_downgrade",
+            "gate_reject"
+          ]
+        ],
+        [
+          "waiting_ticket_approval",
+          [
+            "ticket_approve",
+            "ticket_reject"
+          ]
+        ],
+        [
+          "ready_for_execution",
+          []
+        ],
+        [
+          "rejected",
+          []
+        ]
+      ],
+      "applied_actions": [],
+      "illegal_action_attempts": [],
+      "transition_trace": [
+        "entered:waiting_gate_approval"
+      ],
+      "rejection_reason": null,
+      "legacy_fields_retained": [
+        "status",
+        "gate_approval",
+        "ticket_approval",
+        "execution_risk_ticket.status"
+      ]
+    }
+  }
+}

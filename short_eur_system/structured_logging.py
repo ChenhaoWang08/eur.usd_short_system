@@ -18,6 +18,7 @@ class StructuredLogEvent:
     payload: dict[str, Any]
     error_code: str | None = None
     degraded_mode: str | None = None
+    error_contract: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         record = asdict(self)
@@ -38,6 +39,7 @@ def build_log_event(
     episode_version_id: str | None = None,
     error_code: str | None = None,
     degraded_mode: str | None = None,
+    error_contract: dict[str, Any] | None = None,
     timestamp: datetime | None = None,
 ) -> StructuredLogEvent:
     return StructuredLogEvent(
@@ -50,6 +52,7 @@ def build_log_event(
         payload=payload,
         error_code=error_code,
         degraded_mode=degraded_mode,
+        error_contract=error_contract,
     )
 
 

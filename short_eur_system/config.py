@@ -65,6 +65,17 @@ class WorkflowConfig:
     starter_entry_half_width: float = 0.0006
     medium_deviation_entry_half_width: float = 0.0004
     overlap_entry_buffer: float = 0.0002
+    rrfv_model_version: str = "rrfv.mvp.v1"
+    rrfv_intercept: float = 1.1000
+    rrfv_b1: float = 0.00030
+    rrfv_b2: float = 0.00012
+    rrfv_b3: float = 0.00005
+    rrfv_band_sigma_multiplier: float = 0.80
+    rrfv_min_band_half_width: float = 0.00250
+    rrfv_fallback_band_half_width: float = 0.00400
+    rrfv_medium_zscore_threshold: float = 1.0
+    rrfv_large_zscore_threshold: float = 2.0
+    rrfv_estimation_window: str = "governed_static_coefficients_2026-03-17"
 
     @classmethod
     def from_mapping(cls, data: dict[str, Any]) -> "WorkflowConfig":
