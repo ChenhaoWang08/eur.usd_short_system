@@ -6,6 +6,8 @@ import json
 import logging
 from typing import Any, TextIO
 
+from .serialization import to_serializable
+
 
 @dataclass(frozen=True)
 class StructuredLogEvent:
@@ -21,7 +23,7 @@ class StructuredLogEvent:
     error_contract: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        record = asdict(self)
+        record = to_serializable(asdict(self))
         record["timestamp"] = self.timestamp.isoformat()
         return record
 

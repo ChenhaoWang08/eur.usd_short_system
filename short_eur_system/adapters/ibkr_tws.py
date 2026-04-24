@@ -349,11 +349,11 @@ class IBKRTwsAdapter:
 
         today = datetime.now(timezone.utc).date()
         for detail in ordered:
-            if _parse_expiry(detail.contract.lastTradeDateOrContractMonth) >= today:
+            if _parse_expiry(detail.contract.lastTradeDateOrContractMonth) > today:
                 return _ResolvedContractSelection(
                     selected=detail,
                     ordered_candidates=ordered,
-                    selection_mode="expiry_ascending_first_non_expired",
+                    selection_mode="expiry_ascending_first_after_today",
                 )
         return _ResolvedContractSelection(
             selected=ordered[0],

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 import io
 import json
 
@@ -92,3 +92,20 @@ def test_runtime_error_payload_with_error_contract_serializes() -> None:
     assert parsed["payload"]["error_contract"]["contract_version"] == ERROR_CONTRACT_VERSION
     assert parsed["error_contract"]["error_code"] == "M0_REQUIRED_SIGNAL_FIELD_MISSING"
     assert parsed["error_contract"]["stable_error_code"] is True
+
+
+def test_structured_log_serializes_nested_dates() -> None:
+    event = build_log_event(
+        module_name="M0 Data Adapter Layer",
+        source_tag="IBKR",
+        event_type="runtime_error",
+        payload={
+            "selected_contract": "6EJ6",
+            "selected_contract_expiry": date(2026, 4, 13),
+        },
+        timestamp=datetime(2026, 4, 13, 4, 37, tzinfo=timezone.utc),
+    )
+
+    parsed = json.loads(event.to_json())
+
+    assert parsed["payload"]["selected_contract_expiry"] == "2026-04-13"

@@ -40,6 +40,7 @@ def test_cli_defaults_to_live_mode(monkeypatch) -> None:
 
     assert args.mode == "live"
     assert args.input is None
+    assert args.strict_live_data is False
     assert _resolve_runtime_mode(args) == "live"
 
 

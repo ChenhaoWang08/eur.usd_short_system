@@ -30,6 +30,7 @@ _LEGACY_PREVIOUS_STATE_MAP = {
     "POLICY_OVERSHOOT": EpisodeState.EVENT_SHOCK,
 }
 _REPLAY_LOADER_NAME = "ReplayPayloadLoader"
+_MANUAL_LOADER_NAME = "ManualPayloadLoader"
 
 
 def _load_local_env_file(path: Path) -> None:
@@ -137,6 +138,11 @@ def _parse_args() -> argparse.Namespace:
         help="Required live LSEG RIC config for EUR/USD implied vol. Defaults to $EURUSD_IV_RIC or config/defaults.toml.",
     )
     parser.add_argument(
+        "--strict-live-data",
+        action="store_true",
+        help="Require live mode to use only fetched LSEG/IBKR inputs and reject configured manual research placeholders.",
+    )
+    parser.add_argument(
         "--previous-state",
         choices=sorted({state.value for state in EpisodeState} | set(_LEGACY_PREVIOUS_STATE_MAP)),
         help="Optional previous episode state for state-machine continuity. Legacy v1 state labels are still accepted.",
@@ -163,23 +169,25 @@ def _load_payload_mapping(path: str | Path) -> dict[str, object]:
     return json.loads(Path(path).read_text())
 
 
-def _build_replay_fetch_log(
+def _build_payload_fetch_log(
     *,
     section_name: str,
     source_tag: str,
     payload: dict[str, object],
     source_path: Path,
+    loader_name: str,
+    data_mode: str,
 ) -> dict[str, object]:
     field_names = sorted(payload.keys())
     return {
-        "adapter_name": _REPLAY_LOADER_NAME,
+        "adapter_name": loader_name,
         "source_tag": source_tag,
         "requested_fields": field_names,
         "returned_fields": field_names,
         "missing_fields": [],
         "as_of": str(payload["as_of"]),
         "latency_seconds": 0.0,
-        "mode": "replay",
+        "mode": data_mode,
         "payload_section": section_name,
         "input_path": str(source_path),
     }
@@ -189,9 +197,11 @@ def _build_research_snapshot(
     payload: dict[str, object],
     *,
     source_path: Path,
+    loader_name: str,
+    data_mode: str,
 ) -> LSEGResearchSnapshot:
     source_tag = str(payload.get("source_tag", "LSEG"))
-    data_mode = str(payload.get("data_mode", "replay"))
+    payload_data_mode = str(payload.get("data_mode", data_mode))
     return LSEGResearchSnapshot(
         as_of=datetime.fromisoformat(str(payload["as_of"])),
         eurusd_spot=float(payload["eurusd_spot"]),
@@ -210,13 +220,15 @@ def _build_research_snapshot(
         ),
         notes=tuple(payload.get("notes", [])),
         source_tag=source_tag,
-        data_mode=data_mode,
+        data_mode=payload_data_mode,
         fetch_log=payload.get("fetch_log")
-        or _build_replay_fetch_log(
+        or _build_payload_fetch_log(
             section_name="lseg",
             source_tag=source_tag,
             payload=payload,
             source_path=source_path,
+            loader_name=loader_name,
+            data_mode=payload_data_mode,
         ),
     )
 
@@ -225,9 +237,11 @@ def _build_execution_snapshot(
     payload: dict[str, object],
     *,
     source_path: Path,
+    loader_name: str,
+    data_mode: str,
 ) -> IBKRExecutionSnapshot:
     source_tag = str(payload.get("source_tag", "IBKR"))
-    data_mode = str(payload.get("data_mode", "replay"))
+    payload_data_mode = str(payload.get("data_mode", data_mode))
     return IBKRExecutionSnapshot(
         as_of=datetime.fromisoformat(str(payload["as_of"])),
         front_contract=str(payload["front_contract"]),
@@ -243,23 +257,40 @@ def _build_execution_snapshot(
         session_vwap=float(payload["session_vwap"]),
         notes=tuple(payload.get("notes", [])),
         source_tag=source_tag,
-        data_mode=data_mode,
+        data_mode=payload_data_mode,
         fetch_log=payload.get("fetch_log")
-        or _build_replay_fetch_log(
+        or _build_payload_fetch_log(
             section_name="ibkr",
             source_tag=source_tag,
             payload=payload,
             source_path=source_path,
+            loader_name=loader_name,
+            data_mode=payload_data_mode,
         ),
     )
 
 
-def _load_payload(path: str | Path) -> tuple[LSEGResearchSnapshot, IBKRExecutionSnapshot]:
+def _load_payload(
+    path: str | Path,
+    *,
+    loader_name: str = _REPLAY_LOADER_NAME,
+    data_mode: str = "replay",
+) -> tuple[LSEGResearchSnapshot, IBKRExecutionSnapshot]:
     source_path = Path(path)
     payload = _load_payload_mapping(source_path)
     return (
-        _build_research_snapshot(payload["lseg"], source_path=source_path),
-        _build_execution_snapshot(payload["ibkr"], source_path=source_path),
+        _build_research_snapshot(
+            payload["lseg"],
+            source_path=source_path,
+            loader_name=loader_name,
+            data_mode=data_mode,
+        ),
+        _build_execution_snapshot(
+            payload["ibkr"],
+            source_path=source_path,
+            loader_name=loader_name,
+            data_mode=data_mode,
+        ),
     )
 
 
@@ -285,7 +316,9 @@ def _load_live_payload(
     research_snapshot = LsegWorkspaceAdapter(
         LsegWorkspaceConfig(
             app_key=args.lseg_app_key,
-            manual_fair_value_estimate=workflow_config.manual_fair_value_estimate,
+            manual_fair_value_estimate=(
+                None if getattr(args, "strict_live_data", False) else workflow_config.manual_fair_value_estimate
+            ),
             eur_ois_3m_ric=args.ecb_ois_3m_ric,
             usd_ois_3m_ric=args.fed_ois_3m_ric,
             eur_ois_1y_ric=args.ecb_ois_1y_ric,
@@ -293,6 +326,12 @@ def _load_live_payload(
             eurusd_iv_ric=args.eurusd_iv_ric,
         ),
     ).fetch_research_snapshot()
+    if getattr(args, "strict_live_data", False):
+        manual_inputs = (research_snapshot.fetch_log or {}).get("manual_inputs") or {}
+        if manual_inputs or research_snapshot.fair_value_estimate is not None:
+            raise ValueError(
+                "Strict live mode rejected the payload because configured manual research inputs were still present."
+            )
     execution_snapshot = IBKRTwsAdapter(
         IBKRTwsConfig(
             host=args.ibkr_host,

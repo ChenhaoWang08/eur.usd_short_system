@@ -56,7 +56,7 @@ def _latest_price_series(history: pd.DataFrame) -> list[float]:
 @dataclass(frozen=True)
 class LsegWorkspaceConfig:
     app_key: str
-    manual_fair_value_estimate: float = 0.95
+    manual_fair_value_estimate: float | None = 0.95
     eurusd_ric: str = "EUR="
     us_2y_ric: str = "US2YT=RR"
     us_10y_ric: str = "US10YT=RR"
@@ -124,10 +124,15 @@ class LsegWorkspaceAdapter:
             label="US 10Y yield",
         )
 
-        fair_value_estimate = float(self.config.manual_fair_value_estimate)
-        notes.append(
-            f"fair_value_estimate sourced from manual research input = {fair_value_estimate:.4f}."
+        fair_value_estimate = (
+            None
+            if self.config.manual_fair_value_estimate is None
+            else float(self.config.manual_fair_value_estimate)
         )
+        if fair_value_estimate is not None:
+            notes.append(
+                f"fair_value_estimate sourced from manual research input = {fair_value_estimate:.4f}."
+            )
 
         realized_vol = self._compute_realized_vol(spot_history)
         requested_fields = [
@@ -142,11 +147,11 @@ class LsegWorkspaceAdapter:
             "fed_ois_1y_change_bp",
             "eurusd_realized_vol_pct",
             "eurusd_implied_vol_pct",
-            "fair_value_estimate",
         ]
+        if fair_value_estimate is not None:
+            requested_fields.append("fair_value_estimate")
         returned_fields = [
             "eurusd_spot",
-            "fair_value_estimate",
             "eu_2y_yield_bp",
             "us_2y_yield_bp",
             "eu_10y_yield_bp",
@@ -158,6 +163,8 @@ class LsegWorkspaceAdapter:
             "eurusd_realized_vol_pct",
         ]
         returned_fields.append("eurusd_implied_vol_pct")
+        if fair_value_estimate is not None:
+            returned_fields.append("fair_value_estimate")
 
         fetch_log = {
             "adapter_name": "LsegWorkspaceAdapter",
@@ -172,10 +179,11 @@ class LsegWorkspaceAdapter:
             ),
             "mode": "live",
             "configured_eurusd_iv_ric": self.config.eurusd_iv_ric,
-            "manual_inputs": {
-                "fair_value_estimate": fair_value_estimate,
-            },
         }
+        if fair_value_estimate is not None:
+            fetch_log["manual_inputs"] = {
+                "fair_value_estimate": fair_value_estimate,
+            }
         notes.append("Live EUR/USD spot, rates, and OIS snapshots were fetched from LSEG Workspace.")
 
         return LSEGResearchSnapshot(

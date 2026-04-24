@@ -21,7 +21,7 @@ class WorkflowConfig:
     event_override_max_bias: float = 1.0
     event_override_name_max_length: int = 120
     event_override_hours_tolerance: float = 1.0
-    manual_fair_value_estimate: float = 0.95
+    manual_fair_value_estimate: float | None = 0.95
     ecb_ois_3m_ric: str = "ESTR3MAVG="
     fed_ois_3m_ric: str = "SOFR3MAVG="
     ecb_ois_1y_ric: str = "ESTR1YAVG="

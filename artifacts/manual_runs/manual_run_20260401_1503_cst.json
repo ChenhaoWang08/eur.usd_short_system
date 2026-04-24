@@ -1,0 +1,235 @@
+{
+  "status": "ready_for_execution",
+  "market_context": {
+    "research_market_snapshot": {
+      "as_of": "2026-03-15T08:00:00+00:00",
+      "eurusd_spot": 1.082,
+      "ecb_ois_3m_change_bp": -18.0,
+      "fed_ois_3m_change_bp": 4.0,
+      "ecb_ois_1y_change_bp": -22.0,
+      "fed_ois_1y_change_bp": 2.0,
+      "eu_2y_yield_bp": 185.0,
+      "us_2y_yield_bp": 380.0,
+      "eu_10y_yield_bp": 220.0,
+      "us_10y_yield_bp": 395.0,
+      "eurusd_realized_vol_pct": 7.2,
+      "eurusd_implied_vol_pct": 8.6
+    },
+    "execution_market_snapshot": {
+      "as_of": "2026-03-15T08:00:00+00:00",
+      "front_contract": "6EM6",
+      "expiry": "2026-06-15",
+      "days_to_expiry": 92,
+      "bid": 1.083,
+      "ask": 1.0831,
+      "last": 1.083,
+      "bar_open": 1.0845,
+      "bar_high": 1.0848,
+      "bar_low": 1.0829,
+      "bar_close": 1.083,
+      "session_vwap": 1.0838,
+      "execution_contract_status": "eligible",
+      "roll_rule_applied": "front_contract_selected"
+    },
+    "signal_exec_basis": 0.0010499999999999954,
+    "basis_deviation_flag": false
+  },
+  "valuation_output": {
+    "fair_value_estimate": 1.06725,
+    "fair_value_band_low": 1.0633240074259587,
+    "fair_value_band_high": 1.0711759925740414,
+    "mispricing_gap": 0.01475000000000004,
+    "mispricing_zscore": 3.7570116911393656,
+    "mispricing_state": "rich_large",
+    "model_confidence": 0.8999999999999999,
+    "feature_snapshot": {
+      "x1_ois_curve_diff_bp": -2.0,
+      "x2_2y_spread_bp": -195.0,
+      "x3_10y_spread_bp": -175.0
+    },
+    "coefficient_snapshot": {
+      "intercept": 1.1,
+      "b1_x1_ois_curve_diff": 0.0003,
+      "b2_x2_2y_spread": 0.00012,
+      "b3_x3_10y_spread": 5e-05
+    }
+  },
+  "event_driver_pack": {
+    "eur_ois_slope": -4.0,
+    "usd_ois_slope": -2.0,
+    "ois_slope_diff": -2.0,
+    "eu_us_2y_spread": -195.0,
+    "eu_us_10y_spread": -175.0,
+    "eu_curve_slope": 35.0,
+    "us_curve_slope": 15.0,
+    "curve_confirmation_flag": true,
+    "iv_complacency_flag": true,
+    "front_end_policy_driver": 1.0,
+    "curve_confirmation_driver": 1.0,
+    "long_end_relative_growth_driver": 1.0,
+    "volatility_complacency_driver": 1.0,
+    "driver_snapshot_summary": "OIS slope diff=-2.0bp; 10Y spread=-175.0bp; curve_confirmation=True; iv_complacency=True; evidence_strength=1.00.",
+    "driver_strength_score": 1.0,
+    "reasons": [
+      "Front-end policy impulse=-23.0bp.",
+      "EU/US 2Y spread=-195.0bp; 10Y spread=-175.0bp.",
+      "EU curve slope=35.0bp; US curve slope=15.0bp.",
+      "Front-end repricing and curve structure support the short EUR evidence set.",
+      "Implied volatility remains calm versus realized volatility, which adds supportive evidence."
+    ]
+  },
+  "regime_decision": {
+    "regime_state": "short_eur_favorable",
+    "regime_confidence": 1.0,
+    "regime_start_time": "2026-03-15T08:00:00+00:00",
+    "regime_half_life_hint": "2026-03-30T08:00:00+00:00",
+    "regime_break_conditions": [
+      "Front-end policy differential stops favoring USD over EUR.",
+      "Curve and long-end confirmation stop supporting relative US resilience.",
+      "EUR/USD moves into a deeply undervalued location versus research fair value."
+    ],
+    "regime_refresh_reason": "Research-layer policy, curve, and macro confirmation still point to a persistent short EUR regime.",
+    "regime_summary_auto": "Regime=short_eur_favorable; confidence=1.00; policy=1.00; curve=1.00; macro=1.00; fx_location=1.00.",
+    "previous_regime_state": null
+  },
+  "episode_snapshot": {
+    "episode_state": "MISPRICING_WINDOW",
+    "episode_status": "confirm",
+    "dominant_driver": "front_end_policy_driver",
+    "dominant_driver_confidence": 1.0,
+    "episode_expiry_hint": "2026-03-18T08:00:00+00:00",
+    "state_transition_reason": "Rates and curve drivers are aligned while EUR/USD still shows a material price-vs-signal gap of 0.0148 under regime_favorable=True.",
+    "episode_reseed_eligible": false,
+    "episode_reseed_reason": null,
+    "override_applied": false,
+    "previous_state": null,
+    "inferred_state": "MISPRICING_WINDOW",
+    "transition_legal": true,
+    "transition_rule_applied": "initial_inference",
+    "downstream_permission": {
+      "observable": true,
+      "draftable": true,
+      "ticketable": true
+    },
+    "ticketable_state": true
+  },
+  "watchlist_item": {
+    "fair_value_proxy": 1.06725,
+    "price_vs_signal_gap": 0.01475000000000004,
+    "mispricing_score": 0.9999999999999999,
+    "mispricing_entry_threshold": 0.01,
+    "mispricing_exit_threshold": 0.004,
+    "watchlist_time_decay": "high_priority may persist for at most 3 trading days before decaying to on, or to off if the episode weakens.",
+    "watchlist_status": "high_priority",
+    "entry_reference_zone_research": {
+      "low": 1.076838,
+      "high": 1.0822
+    },
+    "watchlist_note_auto": "ValuationMode=rates_relative_mainline; ValuationAvailability=derived; FallbackTriggered=false; MispricingState=rich_large; MispricingZScore=3.7570116911393656; RegimeAlignment=aligned; EpisodeAlignment=aligned; Divergence=large; IV=support; Watchlist=high_priority. SetupState=draftable; SetupTier=half; ValuationAlignment=aligned.",
+    "regime_alignment_state": "aligned",
+    "episode_alignment_state": "aligned",
+    "divergence_state": "large",
+    "iv_state": "support",
+    "tactical_fair_value_proxy": {
+      "proxy_value": 1.06725,
+      "valuation_mode": "rates_relative_mainline",
+      "fallback_triggered": false
+    },
+    "window_generation_reason": "Regime=short_eur_favorable; episode_state=MISPRICING_WINDOW; divergence_state=large.",
+    "window_decay_reason": null,
+    "window_reseed_flag": false,
+    "reasons": [
+      "Tactical fair value proxy mode=rates_relative_mainline; availability=derived; source=valuation_output.fair_value_estimate.",
+      "Fair value proxy=1.0673; gap=0.0148.",
+      "mispricing_state=rich_large; mispricing_zscore=3.7570116911393656; model_version=rrfv.mvp.v1.",
+      "Mispricing score=1.00.",
+      "high_priority may persist for at most 3 trading days before decaying to on, or to off if the episode weakens.",
+      "setup_state=draftable; setup_tier=half; mispricing_significance=high; valuation_alignment=aligned.",
+      "window_generation_reason=Regime=short_eur_favorable; episode_state=MISPRICING_WINDOW; divergence_state=large."
+    ]
+  },
+  "research_risk_template": {
+    "research_entry_zone": {
+      "low": 1.076838,
+      "high": 1.0822
+    },
+    "research_invalidation_price": 1.089851985148083,
+    "research_invalidation": "Invalidate the research setup if EUR/USD spot trades above 1.0899.",
+    "episode_invalidation": "Invalidate the current episode if front-end repricing and curve confirmation stop supporting the live short EUR window.",
+    "regime_invalidation": "Invalidate the higher-level regime if research-layer policy, curve, and macro confirmation no longer support a persistent short EUR bias.",
+    "research_soft_target": 1.06725,
+    "ticket_validity_window": {
+      "start": "2026-03-15T08:00:00+00:00",
+      "end": "2026-03-18T08:00:00+00:00"
+    },
+    "research_rr_estimate": 1.8785058455696708,
+    "template_context_note": "regime=short_eur_favorable; episode=MISPRICING_WINDOW; zone_mode=legacy_watchlist_zone_mapped; zone_availability=derived; valuation_state=rich_large; valuation_fallback=false.",
+    "draft_confidence": "high",
+    "is_valid": true,
+    "execution_reference_zone": {
+      "zone_bounds": {
+        "low": 1.076838,
+        "high": 1.0822
+      }
+    }
+  },
+  "gatekeeping_decision": {
+    "ta_signal": "support",
+    "price_action_signal": "support",
+    "live_vs_research_deviation": 0.0007999999999999119,
+    "gate_downgrade_rule_result": "none",
+    "overall_gate": "green",
+    "suggested_tier": "half",
+    "gate_conflict_flag": false,
+    "final_gate_note_auto": "Regime=short_eur_favorable; Episode=MISPRICING_WINDOW; Trend=support; Deviation=small; Expiry=safe; Gate=green; Tier=half.",
+    "trend_support_state": "support",
+    "deviation_state": "small",
+    "expiry_proximity_state": "safe",
+    "reasons": [
+      "live_vs_research_deviation=0.00080",
+      "execution_spread=0.00010",
+      "episode_state=MISPRICING_WINDOW",
+      "regime_state=short_eur_favorable",
+      "valuation_state=rich_large",
+      "valuation_zscore=3.75701",
+      "valuation_fallback=false",
+      "setup_state=draftable",
+      "template_quality_state=complete",
+      "informational_annotations=trend_support=support,price_action_signal=support,expiry_proximity=safe,deviation_measure_status=measured,execution_reference_zone_status=derived,valuation_state=rich_large,valuation_model_version=rrfv.mvp.v1,valuation_significance_high",
+      "precedence_trace=base_table=green/half,table_outcome_retained"
+    ]
+  },
+  "gate_approval": {
+    "action": "approve",
+    "approved_tier": null,
+    "comment": ""
+  },
+  "execution_risk_ticket": {
+    "execution_symbol": "6EM6",
+    "entry_zone_final": {
+      "low": 1.0828,
+      "high": 1.0832
+    },
+    "hard_stop_final": 1.085,
+    "soft_target_final": 1.0683,
+    "position_tier": "half",
+    "starter_size_hint": "Use half-tier size under current risk budget",
+    "price_invalidation": "Exit if execution price breaks the final confirmed structure supporting the short thesis",
+    "episode_invalidation": "Invalidate the current episode if front-end repricing and curve confirmation stop supporting the live short EUR window.",
+    "regime_invalidation": "Invalidate the higher-level regime if research-layer policy, curve, and macro confirmation no longer support a persistent short EUR bias.",
+    "time_stop": "Exit if repricing confirmation does not emerge within 3 trading days.",
+    "contract_continuity_note": "Front contract continuity is acceptable for the current ticket window.",
+    "roll_attention_flag": false,
+    "reentry_allowed_after_exhaustion": false,
+    "trade_ticket_final": "Section 1 - Instrument\nexecution_symbol: 6EM6\nparent_regime_id: 20260315T080000Z-short_eur_favorable\nepisode_version_id: 20260315T080000Z-episode-mispricing_window\nposition_tier: half\nSection 2 - Entry\nentry_zone_final: 1.082800 to 1.083200\nSection 3 - Risk\nhard_stop_final: 1.085000\nprice_invalidation: Exit if execution price breaks the final confirmed structure supporting the short thesis\nepisode_invalidation: Invalidate the current episode if front-end repricing and curve confirmation stop supporting the live short EUR window.\nregime_invalidation: Invalidate the higher-level regime if research-layer policy, curve, and macro confirmation no longer support a persistent short EUR bias.\ntime_stop: Exit if repricing confirmation does not emerge within 3 trading days.\nSection 4 - Reward\nsoft_target_final: 1.068300\nSection 5 - Continuity\nroll_attention_flag: false\ncontract_continuity_note: Front contract continuity is acceptable for the current ticket window.",
+    "gate_color": "green",
+    "status": "approved",
+    "execution_signal": "manual_only",
+    "deviation_state": "small",
+    "trend_support_state": "support"
+  },
+  "ticket_approval": {
+    "action": "approve",
+    "comment": ""
+  }
+}

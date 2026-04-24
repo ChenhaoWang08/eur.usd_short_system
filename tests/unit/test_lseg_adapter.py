@@ -74,6 +74,34 @@ def test_lseg_adapter_uses_manual_fair_value_input(monkeypatch) -> None:
     assert datetime.fromisoformat(snapshot.fetch_log["as_of"])
 
 
+def test_lseg_adapter_can_disable_manual_fair_value_input(monkeypatch) -> None:
+    from short_eur_system.adapters import lseg_workspace
+
+    monkeypatch.setattr(lseg_workspace, "ld", _FakeLsegData())
+
+    adapter = LsegWorkspaceAdapter(
+        LsegWorkspaceConfig(
+            app_key="demo",
+            manual_fair_value_estimate=None,
+            eu_2y_ric="DE2Y",
+            us_2y_ric="US2Y",
+            eu_10y_ric="DE10Y",
+            us_10y_ric="US10Y",
+            eur_ois_3m_ric="ESTR3MAVG=",
+            usd_ois_3m_ric="SOFR3MAVG=",
+            eur_ois_1y_ric="ESTR1YAVG=",
+            usd_ois_1y_ric=".SR1Y",
+            eurusd_iv_ric="EUR3MO=",
+        )
+    )
+
+    snapshot = adapter.fetch_research_snapshot()
+
+    assert snapshot.fair_value_estimate is None
+    assert snapshot.fetch_log is not None
+    assert "manual_inputs" not in snapshot.fetch_log
+
+
 def test_lseg_adapter_blocks_when_one_ois_ric_is_missing(monkeypatch) -> None:
     from short_eur_system.adapters import lseg_workspace
 

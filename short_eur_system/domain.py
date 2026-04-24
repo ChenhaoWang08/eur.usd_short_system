@@ -107,7 +107,7 @@ class WorkflowStatus(str, Enum):
 class LSEGResearchSnapshot:
     as_of: datetime
     eurusd_spot: float
-    fair_value_estimate: float
+    fair_value_estimate: float | None
     ecb_ois_3m_change_bp: float
     fed_ois_3m_change_bp: float
     ecb_ois_1y_change_bp: float
