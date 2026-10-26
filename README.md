@@ -1,5 +1,9 @@
 # Short EUR System
 
+
+This system is not a trading system, it only has a a UI dashboard and shows the graph of eur/usd. The data source is through local LSEG api.
+
+欧盟因格林兰岛事件抛售美元，当前欧洲内部的美元流动性无法维持当前的经济体+政党换人+美元回购 -> 欧元贬值
 面向 `regime-aware short EUR/USD thesis / event-driven execution` 的 PFTM 工作流实现。
 
 ## 当前版本
